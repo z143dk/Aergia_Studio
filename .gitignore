@@ -25,3 +25,7 @@ config/credentials/
 *.bak-*
 health_ops.db.bak-*
 
+# Secrets and keys
+secrets/
+*.pem
+*client_secret*
