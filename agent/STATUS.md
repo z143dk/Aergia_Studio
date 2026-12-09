@@ -1,106 +1,58 @@
-Task: Rorolee — finish her connection to the gateway and diagnose her white screen
-State: BLOCKED
-What happened: Confirmed Vivobook LAN IP is 192.168.1.169 on Verizon_TNR3NQ 2.4, verified gateway PID 23024 is running with TLS on ports 1883/8883/8443, updated DuckDNS aergia-gw.duckdns.org to 192.168.1.169 (verified via Google DoH and Cloudflare DoH), and captured a clean 65-second post-reset boot log on COM3 (saved to agent/rorolee-dec8.txt). Identified two concrete blockers preventing Rorolee from connecting/binding and identified the exact cause of her solid white screen: (1) Verizon CR1000A router DNS Rebinding Protection strips RFC1918 private-IP A records (192.168.1.169) from all port-53 DNS responses, causing Rorolee to loop every ~5 s on `esp-tls: couldn't get hostname for :aergia-gw.duckdns.org: getaddrinfo() returns 202, addrinfo=0x0`; (2) Windows Firewall on the Vivobook has two explicit inbound `Block` rules (Private, Public) on `C:\users\z143d\appdata\local\python\pythoncore-3.14-64\python.exe` (and `Verizon_TNR3NQ 2.4` is on the `Public` profile), which will drop Rorolee's inbound connections to 8443/8883 once DNS resolves. White screen diagnosis: 100% by design in the flashed `rorolee-s3` firmware (`apps/rorolee-s3/rorolee_s3.cc` lines 247-253) — it flashes R/G/B/W on boot, intentionally leaves the panel solid white as its idle screen, and never redraws the display afterward. Firmware is healthy (no crashes, no boot loops, no reflash needed). Prayer MP3 (`voice-benedict-prayer.mp3`) confirmed missing; not created.
-Questions for Daniel or Muse: 1) Router DNS fix: Can Daniel log into the Verizon CR1000A admin UI (`http://192.168.1.1/`) and add a local DNS host entry `aergia-gw.duckdns.org -> 192.168.1.169` (plus a static DHCP lease for Vivobook Wi-Fi MAC `cc:47:40:23:99:f4 -> 192.168.1.169`)? 2) Windows Firewall fix: Approve removing the two inbound `Block` rules for `pythoncore-3.14-64\python.exe` (requires Admin/UAC) and switching `Verizon_TNR3NQ 2.4` from `Public` to `Private` (or adding Allow rules for TCP 8443/8883)? 3) Display UI: Keep `rorolee-s3` solid white idle screen while testing voice, or plan a later firmware update with LVGL UI (like `apps/rorolee-muse`)? 4) Outstanding manual items: DuckDNS token regeneration (skipped as requested) and placing `voice-benedict-prayer.mp3` in `C:\Users\z143d\Aergia_Studio\`.
+Task: Midas Recursive Learning Loop v1 — journal, dilution screen, router wiring
+State: DONE
 
----
+## What happened
 
-## Step-by-Step Results (Dec 8, 2026)
+Implemented the paper-only Midas Recursive Learning Loop v1 inside `Project Midas/` and verified all 24 unit tests passing before committing and pushing to `main`:
 
-### 1. Vivobook LAN IPv4 (`ipconfig` + `netsh wlan show interfaces`)
-- **SSID**: `Verizon_TNR3NQ 2.4` (2.4 GHz, Ch 1, 86% signal, RSSI `-52 dBm`)
-- **Adapter**: `MediaTek Wi-Fi 6E MT7902 Wireless LAN Card` (MAC `cc:47:40:23:99:f4`)
-- **IPv4 Address**: `192.168.1.169` (Subnet `255.255.255.0`, Default Gateway `192.168.1.1`)
-- **Rorolee reachability**: `ping 192.168.1.230` succeeded (`2/2` replies, 0% loss, TTL 64, 114-205 ms) — confirming both devices are on the same `192.168.1.0/24` LAN.
+1. **Trade Journal Module (`Project Midas/journal.py`)**
+   - Added structured `CSPSetup`, `GradeEvaluation`, `JournalEntry`, and `TradeJournal` with fields: `date`, `ticker`, `strategy`, `setup` (vs. CSP plan rules), `dilution_screen`, `expectation`, `outcome`, `grade`, and `one_line_lesson` (sanitized to a single line).
+   - Persists entries as JSONL (`Project Midas/trade_journal.jsonl` by default, matching the repo's JSON logging style and avoiding `*.db` in `.gitignore`).
+   - Added `append_lesson_to_markdown()` (and `TradeJournal.record_trade(..., append_lesson=True)`) to append formatted one-line lessons to `Project Midas/lessons_learned.md`.
+   - Grades strictly against the written CSP plan rules:
+     - Earnings 14–17 days before expiry (inclusive)
+     - Strike 2.0–3.0% OTM (direct or computed from `spot_price` / `strike_price`)
+     - Put delta magnitude 0.15–0.25 (accepts signed `-0.20` or unsigned `0.20`)
+     - Cash-secured = `True` (hard gate: naked puts grade `F`)
+     - Contracts = `1`
+     - Pre-trade dilution screen = `PASS` (hard gate: `FLAG` grades `F`)
+     - **$2,000-per-cycle profit target preserved verbatim** (`CSP_CYCLE_PROFIT_TARGET_USD = 2000.0`).
+   - **Known CSP plan mismatch (reported, not altered)**: Realistic 1-contract CSP premiums run **$30–$190**, which cannot reach the written **$2,000/cycle** profit target on 1 contract. Because the grader evaluates strictly against the plan as written, a 5/5 setup-compliant single-contract trade with a realistic $30–$190 premium is graded `B` with an explicit `Cycle profit target shortfall` violation rather than silently lowering the target.
+   - Wired `TradeJournal.summarize_recent()` to the cheap/fast router lane (`"speed"`) and `TradeJournal.critique_entry()` to the `"reasoning"` lane.
 
-### 2. Gateway Process & TLS Verification
-- **Process running**: PID `23024` (`"C:\Users\z143d\AppData\Local\Python\pythoncore-3.14-64\python.exe" voice_gateway_platform.py`, started Dec 7, 10:34:47 PM) — left running undisturbed.
-- **Listening ports (`Get-NetTCPConnection`)**:
-  - `0.0.0.0:1883` (MQTT plain + internal loopback client `127.0.0.1:21981` established)
-  - `0.0.0.0:8883` (MQTT TLS — confirms `GATEWAY_TLS_CERT`/`GATEWAY_TLS_KEY` are active)
-  - `0.0.0.0:8443` (HTTPS / WSS)
-- **HTTPS smoke check**: `curl.exe --noproxy '*' -sSkv https://192.168.1.169:8443/` returned `HTTP/1.1 200 OK`:
-  `rorolee gateway platform — device-gateway + realtime WSS live.`
-- **Scheduled task**: `\AergiaGateway` confirmed `Enabled` / `Ready` (At logon for `z143d`).
+2. **Pre-Trade Dilution Screen (`Project Midas/dilution_screen.py`)**
+   - Checks both **shares-outstanding trend** (flags >= 10% expansion over lookback) and **active equity ATM offerings** (parses shelf/prospectus/periodic filings for equity distribution / at-the-market common stock programs while ignoring debt-only shelf boilerplate such as `"at the market offering of debt securities"`).
+   - Returns structured `DilutionScreenResult` with `status` (`"PASS"` or `"FLAG"`), share-count figures, percentage change, ATM flag/program size, filing evidence, and `data_source`.
+   - **Live vs. Fixture Data (plain accounting)**:
+     - **Live SEC EDGAR (`sec_edgar_live`) — WORKING in sandbox**: Uses public, no-key SEC EDGAR JSON APIs (`sec.gov/files/company_tickers.json`, `data.sec.gov/api/xbrl/companyfacts/`, `data.sec.gov/submissions/`, and primary filing text) via Python stdlib `urllib.request` (no paid services, no broker login). Verified live in this sandbox:
+       - `SOUN` -> **`FLAG`**: shares expanded `+33.56%` (`326,166,633` on `2024-09-30` -> `435,623,278` on `2026-09-30`, `WeightedAverageNumberOfSharesOutstandingBasic`) AND active **`$300,000,000`** equity ATM offering detected from `2026-05-11 S-3ASR` and `2026-11-09 10-Q`.
+       - `MSFT` -> **`PASS`**: shares `-0.12%` (`7,434,880,776` -> `7,426,194,552`), no active equity ATM.
+       - `AAPL` -> **`PASS`**: shares `-3.26%` (`15,022,073,000` -> `14,532,182,000`), no active equity ATM.
+     - **Yahoo Finance / `yfinance` — NOT available live in sandbox**: `yfinance` is not pre-installed in the sandbox Python environment and direct Yahoo Finance HTTP requests returned `HTTP 429`. An optional `yfinance` share-count fallback hook is included in `dilution_screen.py` for environments where `yfinance` is installed.
+     - **Documented Fixtures (`DILUTION_FIXTURES`, `mode="fixture"` or offline `"auto"` fallback)**: Included for deterministic unit tests and offline operation:
+       - `SOUN` reference fixture: `241,000,000` -> `390,000,000` (`+61.83%`), active `$300,000,000` ATM -> **`FLAG`**.
+       - `MSFT` & `AAPL` clean control fixtures: shrinking share counts, no active ATM -> **`PASS`**.
 
-### 3. DuckDNS A Record Update
-- Updated `aergia-gw.duckdns.org` -> `192.168.1.169` using the existing token stored on Desktop (token read in-memory only and never printed).
-- **DuckDNS response**: `HTTP 200` / `OK` / `192.168.1.169` / `UPDATED`.
-- **Verified live on public DoH**:
-  - Google DoH (`https://dns.google/resolve?name=aergia-gw.duckdns.org&type=A`): `Answer: 192.168.1.169 (TTL 60)`
-  - Cloudflare DoH (`https://cloudflare-dns.com/dns-query`): `Answer: 192.168.1.169 (TTL 60)`
-- **Note**: DuckDNS token regeneration was skipped per instructions and remains outstanding for Daniel.
+3. **Aergia Router Wiring (`Project Midas/midas_router.py`, `midas_strategist.py`, `deepseek_brain.py`)**
+   - Added `Project Midas/midas_router.py` (`MidasRouter`), wired directly to `router/` (`ProviderRegistry` + `PolicyEngine` + `ExecutionEngine` + `Planner`).
+   - Task-type mapping:
+     - Scanning (`scan`) and journal summarization (`summarize_journal`) -> cheap/fast lane (`task_type="speed"`).
+     - Strategy reasoning (`reason_strategy`) -> reasoning lane (`task_type="reasoning"`).
+     - Multi-step strategy workflows (`create_strategy_plan` / `plan_and_execute_strategy`) -> `router.planner.Planner`.
+   - Enforced a paper-only guard in `MidasRouter` that raises `ValueError` for broker/order task types (`trading`, `finance`, `financial_analysis`, `stock`, `crypto`, `market`).
+   - Updated `Project Midas/midas_strategist.py` to route through `MidasRouter` (`PolicyEngine` + `Planner`) instead of hard-wiring `ProviderIDs.GOOGLE_GEMINI_FLASH` via `ProviderRegistry` directly. Existing `MidasStrategist().ask(...)` callers remain fully compatible.
+   - **Deprecation notice — `Project Midas/deepseek_brain.py`**: Marked **DEPRECATED** (emits `DeprecationWarning` on instantiation) because its class name implies a single hard-wired model and it previously routed reasoning calls to `TaskType.CODING`. Kept working and import-compatible by delegating to `MidasRouter` (`reason()` -> `"reasoning"`, plus `scan()` / `summarize()` -> `"speed"`), so no existing imports break silently.
+   - **Live LLM inference note**: No LLM provider API keys (`OPENROUTER_API_KEY`, `GOOGLE_API_KEY`) or local Ollama server are present in this sandbox; router wiring was verified with real `PolicyEngine`, `ExecutionEngine`, and `Planner` classes backed by deterministic mock providers.
 
-### 4. Rorolee Serial Log Capture (`COM3`, 65 seconds from clean reset)
-- Saved verbatim to `C:\Users\z143d\Aergia_Studio\agent\rorolee-dec8.txt` (192 lines, 12,211 bytes).
-- **Reset**: clean `rst:0x15 (USB_UART_CHIP_RESET),boot:0x38 (SPI_FAST_FLASH_BOOT)` on `COM3` (`VID:PID=303A:1001`, `SER=28:84:85:27:D9:6C`).
-- **Key milestones observed**:
-  - **Display (SH8501 LK)**:
-    - `I (1158) sh8501_lk: new SH8501A SPI4 (LK) panel`
-    - `I (1568) sh8501_lk: SH8501 LK panel ready (120x240 @ 40MHz, factory short code, 10 cmds)`
-    - `I (3218) RoRoLeeS3: display lit + self-test done`
-  - **Audio / Battery / PTT**: ES8311+ES7210 ready (16 kHz duplex I2S), BQ27220 ready (`4157 mV`, `SOC=99%`, `charging=0`), PTT ready (`GPIO0`).
-  - **Wi-Fi**:
-    - `I (3418) agent_link.wifi: using stored WiFi credentials`
-    - `I (3478) agent_link.app: [link] Joining WiFi (phase=2)`
-    - `I (3678) agent_link.wifi: WiFi associated; waiting for IP`
-    - `I (5238) agent_link.wifi: WiFi connected`
-    - `I (5238) agent_link.app: [link] Connecting (phase=2)`
-    - `I (7718) agent_link.clock: clock synchronised by SNTP` (proves normal public DNS and internet connectivity work)
-  - **Gateway connection attempts & settled phase**:
-    - Immediately at `5388 ms` and repeating every ~5.1 s through `61818 ms`:
-      ```text
-      E (5388) esp-tls: couldn't get hostname for :aergia-gw.duckdns.org: getaddrinfo() returns 202, addrinfo=0x0
-      E (5388) esp-tls: Failed to open new connection
-      E (5388) transport_base: Failed to open a new connection
-      E (5388) HTTP_CLIENT: Connection failed, sock < 0
-      W (5398) agent_link.api: POST /api/device-gateway/claim-code: connect failed (ESP_ERR_HTTP_CONNECT) — internal heap free=212319B largest=135168B
-      I (5408) agent_link.app: [link] Reconnecting (phase=2)
-      ```
-    - She settles in `[link] Reconnecting (phase=2)` (past `phase=1 Set up WiFi`). Zero crashes, zero panics, zero boot loops, stable internal heap (`~212 KiB` free, `135 KiB` largest contiguous block).
+4. **Unit Tests (`Project Midas/tests/`)**
+   - Added `Project Midas/tests/test_journal.py`, `Project Midas/tests/test_dilution_screen.py`, and `Project Midas/tests/test_midas_router.py`.
+   - Ran `python3 -m pytest -v "Project Midas/tests"` and `python3 -m unittest discover -s "Project Midas/tests" -v`: **24/24 tests passing**.
+   - Cleaned `.pytest_cache` before committing; no secrets, tokens, `.env`, or cache/lock files committed.
+   - Verified zero live order-placement code paths, zero broker sign-ins, and zero Schwab credential usage.
 
-### 5. Gateway Binding Check & Root-Cause Diagnosis
+## Questions
 
-#### Current State of Rorolee
-- **Connected/bound to gateway?**: **No** (`Get-NetTCPConnection` shows zero connections from `192.168.1.230` to ports `8443`/`8883`; Rorolee never reaches TCP/TLS because DNS resolution fails first).
-- **Screen state**: **Solid white** (expected and permanent on current firmware — see below).
-
-#### Blocker #1 (Active): Verizon CR1000A DNS Rebinding Protection
-Even after DuckDNS updated `aergia-gw.duckdns.org` to `192.168.1.169` (confirmed via Google DoH and Cloudflare DoH), every port-53 DNS query on the LAN returns `NOERROR` with `answers = 0, authority = 0` for any hostname resolving to an RFC1918/loopback IP:
-- `aergia-gw.duckdns.org` -> `0 answers` on `192.168.1.1`, `8.8.8.8` (UDP & TCP), `1.1.1.1`, and `ns1.duckdns.org`
-- `192.168.1.169.nip.io` -> `0 answers` on `192.168.1.1` and `8.8.8.8`
-- `localtest.me` (`127.0.0.1`) -> `0 answers` on `192.168.1.1`
-- Control: `example.com` -> resolves normally (`172.66.147.243`, `104.20.23.154`) on `192.168.1.1`, and Rorolee's SNTP sync succeeded.
-
-This confirms the Verizon CR1000A router (`192.168.1.1`) is intercepting/stripping RFC1918 private-IP A records on port 53 (DNS rebinding protection), causing Rorolee's `getaddrinfo("aergia-gw.duckdns.org")` to return `202` (`EAI_FAIL`).
-
-#### Blocker #2 (Immediate Next Hurdle): Windows Firewall Inbound Block on `python.exe`
-`Get-NetConnectionProfile` and `Get-NetFirewallRule` on the Vivobook show:
-- `Verizon_TNR3NQ 2.4` (`Wi-Fi`) is currently categorized as **`Public`**.
-- Windows Firewall has **two explicit inbound `Block` rules** (profiles `Private, Public`) for:
-  `C:\users\z143d\appdata\local\python\pythoncore-3.14-64\python.exe` (Port: `Any`)
-  — the exact Python binary running the gateway (`PID 23024`).
-- In Windows Firewall, an explicit `Block` rule overrides any `Allow` rule. Once DNS resolves `aergia-gw.duckdns.org -> 192.168.1.169`, Rorolee's inbound TCP traffic to `192.168.1.169:8443` and `:8883` will be blocked until those two `Block` rules are removed (requires elevated Admin PowerShell) and inbound TCP `8443`/`8883` (or `pythoncore-3.14-64\python.exe`) is allowed on the LAN profile. *(Note: `pythonw.exe` under `pythoncore-3.14-64` already has `Allow` rules on `Private, Public`.)*
-
-#### White Screen Diagnosis (Resolved — By Design)
-Cross-checking the serial log against the firmware source (`C:\Users\z143d\agent_link\firmware\apps\rorolee-s3\rorolee_s3.cc`, lines 246-254) confirms the display hardware and driver are healthy and the solid white screen is intentional in `rorolee-s3`:
-```cpp
-const uint16_t seq[] = { rgb565::kRed, rgb565::kGreen, rgb565::kBlue, rgb565::kWhite };
-for (uint16_t color : seq) {
-    panel_.FillSolid(color);
-    vTaskDelay(pdMS_TO_TICKS(400));
-}
-panel_.FillSolid(rgb565::kWhite);   // end on white as the idle screen (a black AMOLED looks like it's off); the Agent's content overwrites it later
-```
-- `RoRoLeeS3Board` reports `caps=0x002b` (`out{audio=1 text=0 image=0}`) and never writes to `panel_` again after `InitDisplay()` (no LVGL UI is compiled into `apps/rorolee-s3`, unlike `apps/rorolee-muse/voice_ui.h`).
-- The brief "went dark once, then back to white" Daniel saw after Wi-Fi provisioning was Rorolee rebooting after saving Wi-Fi credentials (power cycle -> R/G/B/W self-test -> solid white idle screen).
-- She will remain solid white even after successfully binding to the gateway unless firmware with an LVGL UI is flashed later.
-
-### 6. Firmware Health
-- **Healthy** — no corruption, no watchdog resets, no crash loops. **Do not reflash.**
-
-### 7. Prayer MP3 Check
-- `Test-Path C:\Users\z143d\Aergia_Studio\voice-benedict-prayer.mp3` -> **`False`** (known missing; no audio file created).
-
-### 8. Git / Repo Note
-- `C:\Users\z143d\Aergia_Studio` is still on the pre-scrub local history (`7b2e5a50`, diverged from `origin/main` `adf57561` after PR #1 `cleanup-secrets-scrub`). To avoid overwriting or clobbering the scrubbed remote history, `agent/STATUS.md` and `agent/rorolee-dec8.txt` were written locally in `C:\Users\z143d\Aergia_Studio\agent\` AND committed/pushed cleanly onto `origin/main` (`adf57561`) via the clean clone at `C:\Users\z143d\Desktop\Aergia_Studio`.
+1. **CSP Plan $2,000/cycle target vs. 1-contract rule**: Since 1-contract CSP premiums typically run $30–$190, grading strictly against the $2,000/cycle target caps even rule-perfect 1-contract trades at `B`. Should v2 adjust the per-cycle target to match 1-contract sizing (e.g., percentage return on collateral / target credit per contract), keep $2,000 as a portfolio-level multi-ticker milestone, or keep grading strictly against $2,000 as-is?
+2. **Dilution threshold tuning**: `dilution_screen.py` currently flags tickers with >= `10.0%` shares-outstanding expansion over ~24 months OR any active equity ATM program. Do you want a tighter/looser share-growth threshold (e.g. `5%` YoY) or additional checks (e.g. convertible debt / warrant overhang) for v2?
+3. **LLM keys on Daniel's machine**: When running `MidasRouter.summarize_journal` / `reason_strategy` / `plan_and_execute_strategy` live outside this sandbox, confirm which provider keys (`OPENROUTER_API_KEY`, `GOOGLE_API_KEY`) or local Ollama model (`OLLAMA_MODEL`, e.g., Gemma) should be primary in your local `.env`.
+4. **v2 integration**: Should the pre-trade dilution screen and `TradeJournal` be wired directly into `Project Midas/agents/strategy_coordinator.py` and `agents/coach.py` in paper-only shadow mode next?
