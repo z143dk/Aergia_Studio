@@ -72,8 +72,8 @@ PANTHEON = {
         'title': 'Travel & Connection',
         'icon': 'assets/icons/Hermes_Icon.png',
         'banner': 'assets/banners/Hermes_Banner.png',
-        'action': 'hermes_connector',
-        'description': 'Connect to Tailscale Network (Satellite Mode)'
+        'action': 'open_hermes_modal',
+        'description': 'Exo Labs Cluster Control & Diagnostics'
     },
     'aura': {
         'name': 'Aura',
@@ -206,6 +206,9 @@ def launch_module(god_id):
             script_path = os.path.join(ROOT, 'start_chimera.sh') # Using sh for mac
             subprocess.Popen(['bash', script_path], cwd=ROOT)
             return jsonify({'status': 'launched', 'module': god['name']})
+
+        elif action == 'open_hermes_modal':
+            return jsonify({'status': 'open_hermes_modal', 'module': god['name']})
 
         elif action == 'hermes_connector':
             # Launch Hermes (Satellite Connector)
@@ -726,6 +729,101 @@ def execute_task():
         print(f"[WORKER ERROR] {e}")
         return jsonify({'error': str(e)}), 500
 
+# ---------- HERMES API ----------
+@app.route('/api/hermes/status')
+def hermes_status():
+    """Check Exo status"""
+    try:
+        import socket
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(1.0)
+        result = sock.connect_ex(('localhost', 52415))
+        sock.close()
+
+        status = "online" if result == 0 else "offline"
+        return jsonify({
+            'status': status,
+            'message': 'Exo Labs is active' if status == 'online' else 'Exo Labs is OFF',
+            'details': 'Port 52415 Open' if status == 'online' else 'Port 52415 Closed'
+        })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)})
+
+
+@app.route('/api/hermes/connect', methods=['POST'])
+def hermes_connect():
+    """Run exo connect command"""
+    data = request.json or {}
+    target_ip = data.get('target_ip')
+    if not target_ip:
+        return jsonify({'error': 'No IP provided'}), 400
+
+    try:
+        cmd = f"exo --connect-to {target_ip}:52415"
+        subprocess.Popen(cmd, shell=True)
+        return jsonify({'status': 'command_sent', 'command': cmd})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/hermes/launch')
+def hermes_launch():
+    """Launch the Master Exo Script (Cross-Platform)"""
+    try:
+        if sys.platform == "win32":
+            script_path = os.path.join(ROOT, 'LAUNCH_EXO_MASTER.bat')
+            if not os.path.exists(script_path):
+                return jsonify({'error': 'Launcher script not found'}), 404
+            subprocess.Popen([script_path], cwd=ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        else:
+            cmd = "exo"
+            if sys.platform == "darwin":
+                subprocess.Popen(['open', '-a', 'Terminal', cmd])
+            else:
+                subprocess.Popen([cmd], shell=True)
+        return jsonify({'status': 'launched', 'message': 'Exo Node Starting...'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/hermes/travel_guide')
+def hermes_travel_guide():
+    """Return the markdown content of the Travel Guide"""
+    try:
+        path = os.path.join(ROOT, 'TRAVEL_MODE.md')
+        if not os.path.exists(path):
+            return jsonify({'content': "# Guide Not Found\nPlease generate TRAVEL_MODE.md"})
+        with open(path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        return jsonify({'content': content})
+    except Exception as e:
+        return jsonify({'content': f"Error loading guide: {e}"})
+
+
+@app.route('/api/hermes/my_ip')
+def hermes_my_ip():
+    """Get LAN and Tailscale IPs"""
+    import socket
+    response_data = {'ip': 'Unknown', 'tailscale': None}
+
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        response_data['ip'] = s.getsockname()[0]
+        s.close()
+
+        try:
+            ts_ip = subprocess.check_output(["tailscale", "ip", "-4"], text=True, timeout=2).strip()
+            if ts_ip:
+                response_data['tailscale'] = ts_ip
+        except Exception:
+            pass
+
+        return jsonify(response_data)
+    except Exception:
+        return jsonify({'ip': 'Unknown', 'tailscale': None})
+
+
 @app.route('/api/pantheon')
 def get_pantheon():
     """Return the full pantheon registry"""
@@ -736,7 +834,9 @@ if __name__ == '__main__':
     import io
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
+    port = int(os.environ.get('AERGIA_PORT', 5000))
+    use_reloader = os.environ.get('AERGIA_NO_RELOADER') != '1'
     print("[SYSTEM] Aergia Unified Dashboard Starting...")
     print(f"Root: {ROOT}")
     print(f"Pantheon: {len(PANTHEON)} gods registered")
-    app.run(debug=True, host='0.0.0.0', port=5050)
+    app.run(debug=True, use_reloader=use_reloader, host='0.0.0.0', port=port)

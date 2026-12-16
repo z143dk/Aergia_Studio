@@ -42,57 +42,69 @@
 
     <!-- Main Container -->
     <div class="container">
-        <!-- Media Player -->
-        <div id="media-player">
-            <div id="player-controls">
-                <button id="play-pause-btn" onclick="togglePlay()">⏸️</button>
-                <div class="vol-wrapper">
-                    <span id="vol-icon">🔊</span>
-                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.5">
-                </div>
-                <button id="lyrics-btn" onclick="toggleLyrics()">📜 Lyrics</button>
+        <!-- Responsive Top Utility Bar (prevents overlap with Pantheon title at all widths) -->
+        <div class="top-utility-bar">
+            <div class="utility-left">
+                <div id="net-status" onclick="handleNetworkClick()" title="Checking Network..."></div>
+                <button id="hive-btn" class="util-btn util-hive" onclick="toggleHive()">🐝 Open Hive</button>
+                <button id="rsync-btn" class="util-btn util-deep" onclick="deepSync()">⚡ Deep Sync</button>
+                <button id="sync-btn" class="util-btn util-sync" onclick="syncProject()">☁️ Sync Project</button>
+                <button id="taildrop-btn" class="util-btn util-taildrop" onclick="taildropSync('project')">📦 Code Bundle</button>
+                <button id="secrets-btn" class="util-btn util-secrets" onclick="taildropSync('secrets')">🔒 Send Secrets</button>
             </div>
 
-            <div id="lyrics-panel" style="display: none;">
-                <h3>🎶 Phoenix</h3>
-                <div class="lyrics-scroll">
-                    <p>What are you willing to lose?</p>
-                    <p>You cover your wounds, but underneath them</p>
-                    <p>A million voices in your head that whisper, "Stop, now"</p>
-                    <p>Another twist of the knife, turn of the screws</p>
-                    <p>It's all in your mind and it's fighting you</p>
-                    <p>Arm yourself, a storm is coming</p>
-                    <p>Well, kid, what you gonna do now?</p>
-                    <br>
-                    <p>It's your reflection looking back to pull you down</p>
-                    <p>So are you gonna die today or make it out alive?</p>
-                    <p>You gotta conquer the monster in your head and then you'll fly</p>
-                    <p>Fly, phoenix, fly</p>
-                    <p>It's time for a new empire</p>
-                    <p>Go bury your demons then tear down the ceiling</p>
-                    <p>Phoenix, fly</p>
-                    <br>
-                    <p>And now you're playing with matches</p>
-                    <p>Come out of the ashes underneath you</p>
-                    <p>A million voices in the crowd they're screaming, "Stop, now"</p>
-                    <p>We'll let 'em swallow their pride, you're turning the tide to true believers</p>
-                    <p>Got them in the palm of your hand, you're playing God now</p>
-                    <br>
-                    <p>What you gonna do now?</p>
-                    <p>It's your reflection looking back to pull you down</p>
-                    <p>So are you gonna die today or make it out alive?</p>
-                    <p>You gotta conquer the monster in your head and then you'll fly</p>
-                    <p>Fly, phoenix, fly</p>
-                    <p>It's time for a new empire</p>
-                    <p>Go bury your demons then tear down the ceiling</p>
-                    <p>Phoenix, fly</p>
-                    <br>
-                    <p>So are you gonna die today or make it out alive?</p>
-                    <p>You gotta conquer the monster in your head and then you'll fly</p>
-                    <p>Fly, phoenix, fly</p>
-                    <p>It's time for a new empire</p>
-                    <p>Go bury your demons then tear down the ceiling</p>
-                    <p>Phoenix, fly</p>
+            <!-- Media Player -->
+            <div id="media-player">
+                <div id="player-controls">
+                    <button id="play-pause-btn" onclick="togglePlay()">⏸️</button>
+                    <div class="vol-wrapper">
+                        <span id="vol-icon">🔊</span>
+                        <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                    </div>
+                    <button id="lyrics-btn" onclick="toggleLyrics()">📜 Lyrics</button>
+                </div>
+
+                <div id="lyrics-panel" style="display: none;">
+                    <h3>🎶 Phoenix</h3>
+                    <div class="lyrics-scroll">
+                        <p>What are you willing to lose?</p>
+                        <p>You cover your wounds, but underneath them</p>
+                        <p>A million voices in your head that whisper, "Stop, now"</p>
+                        <p>Another twist of the knife, turn of the screws</p>
+                        <p>It's all in your mind and it's fighting you</p>
+                        <p>Arm yourself, a storm is coming</p>
+                        <p>Well, kid, what you gonna do now?</p>
+                        <br>
+                        <p>It's your reflection looking back to pull you down</p>
+                        <p>So are you gonna die today or make it out alive?</p>
+                        <p>You gotta conquer the monster in your head and then you'll fly</p>
+                        <p>Fly, phoenix, fly</p>
+                        <p>It's time for a new empire</p>
+                        <p>Go bury your demons then tear down the ceiling</p>
+                        <p>Phoenix, fly</p>
+                        <br>
+                        <p>And now you're playing with matches</p>
+                        <p>Come out of the ashes underneath you</p>
+                        <p>A million voices in the crowd they're screaming, "Stop, now"</p>
+                        <p>We'll let 'em swallow their pride, you're turning the tide to true believers</p>
+                        <p>Got them in the palm of your hand, you're playing God now</p>
+                        <br>
+                        <p>What you gonna do now?</p>
+                        <p>It's your reflection looking back to pull you down</p>
+                        <p>So are you gonna die today or make it out alive?</p>
+                        <p>You gotta conquer the monster in your head and then you'll fly</p>
+                        <p>Fly, phoenix, fly</p>
+                        <p>It's time for a new empire</p>
+                        <p>Go bury your demons then tear down the ceiling</p>
+                        <p>Phoenix, fly</p>
+                        <br>
+                        <p>So are you gonna die today or make it out alive?</p>
+                        <p>You gotta conquer the monster in your head and then you'll fly</p>
+                        <p>Fly, phoenix, fly</p>
+                        <p>It's time for a new empire</p>
+                        <p>Go bury your demons then tear down the ceiling</p>
+                        <p>Phoenix, fly</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -100,34 +112,6 @@
         <header>
             <h1>🧿 The Aergia Pantheon</h1>
             <p class="subtitle">Agentic OS - Choose Your Path</p>
-            <button id="sync-btn" onclick="syncProject()"
-                style="position: absolute; top: 20px; right: 20px; background: rgba(52, 152, 219, 0.2); border: 1px solid #3498db; color: #3498db; padding: 8px 15px; border-radius: 5px; cursor: pointer; transition: all 0.3s;">
-                ☁️ Sync Project
-            </button>
-            <button id="rsync-btn" onclick="deepSync()"
-                style="position: absolute; top: 20px; right: 160px; background: rgba(155, 89, 182, 0.2); border: 1px solid #9b59b6; color: #9b59b6; padding: 8px 15px; border-radius: 5px; cursor: pointer; transition: all 0.3s; box-shadow: 0 0 10px rgba(155, 89, 182, 0.2);">
-                ⚡ Deep Sync (Delta Rate)
-            </button>
-            <div style="position: absolute; top: 60px; right: 20px; display: flex; gap: 10px;">
-                <button id="taildrop-btn" onclick="taildropSync('project')"
-                    style="background: rgba(46, 204, 113, 0.2); border: 1px solid #2ecc71; color: #2ecc71; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 12px; transition: all 0.3s; box-shadow: 0 0 10px rgba(46, 204, 113, 0.2);">
-                    📦 Push Code Bundle
-                </button>
-                <button id="secrets-btn" onclick="taildropSync('secrets')"
-                    style="background: rgba(231, 76, 60, 0.2); border: 1px solid #c0392b; color: #e74c3c; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;">
-                    🔒 Send Secrets
-                </button>
-            </div>
-
-            <!-- Network Status Icon -->
-            <div id="net-status" onclick="handleNetworkClick()" title="Checking Network..."
-                style="position: absolute; top: 65px; right: 1160px; width: 15px; height: 15px; border-radius: 50%; background: #95a5a6; cursor: pointer; border: 2px solid #34495e; box-shadow: 0 0 10px rgba(0,0,0,0.5); transition: all 0.3s; z-index: 1001;">
-            </div>
-
-            <button id="hive-btn" onclick="toggleHive()"
-                style="position: absolute; top: 20px; right: 1120px; background: rgba(241, 196, 15, 0.2); border: 1px solid #f1c40f; color: #f1c40f; padding: 8px 15px; border-radius: 5px; cursor: pointer; transition: all 0.3s; z-index: 1001;">
-                🐝 Open Hive
-            </button>
         </header>
 
         <!-- Hive Mind Terminal Overlay -->
@@ -214,7 +198,7 @@
         <div id="cinema-section">
             <h2>🎬 Aergia Cinema</h2>
             <div class="cinema-container">
-                <video id="cinema-video" loop muted>
+                <video id="cinema-video" muted>
                     <source src="{{ url_for('static', filename='assets/cinema/cinema_video.mp4') }}" type="video/mp4">
                 </video>
                 <audio id="cinema-audio">
@@ -222,6 +206,10 @@
                 </audio>
 
                 <div class="cinema-controls">
+                    <div class="cin-seek-row">
+                        <span id="cin-time-display">0:00 / 0:00</span>
+                        <input type="range" id="cin-seek-slider" min="0" max="100" step="0.1" value="0">
+                    </div>
                     <button id="cin-restart-btn" onclick="restartCinema()">⏮️</button>
                     <button id="cin-play-btn" onclick="toggleCinema()">▶️ Play Movie</button>
                     <div class="cin-vol-wrapper">
@@ -235,6 +223,51 @@
         <!-- Status Bar -->
         <div id="status-bar">
             <span id="status-text">Ready</span>
+        </div>
+    </div>
+
+    <!-- HERMES MODAL -->
+    <div id="hermes-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeHermes()">&times;</span>
+            <h2>🏺 Hermes Control Center</h2>
+            <p class="subtitle">Exo Labs Cluster Management</p>
+
+            <div class="hermes-grid">
+                <!-- Status Panel -->
+                <div class="hermes-card">
+                    <h3>📡 Node Status</h3>
+                    <div id="hermes-status-box" class="status-box loading">Checking...</div>
+                    <p id="hermes-ip-display">My IP: Loading...</p>
+                    <div class="hermes-actions">
+                        <button class="action-btn" onclick="checkHermesStatus()">🔄 Refresh Status</button>
+                        <button class="action-btn primary" onclick="launchExoMaster()">🚀 Launch Master Node</button>
+                    </div>
+                </div>
+
+                <!-- Connect Panel -->
+                <div class="hermes-card">
+                    <h3>🔗 Link to Peer</h3>
+                    <p>Enter the IP of the machine you want to join:</p>
+                    <input type="text" id="target-ip" placeholder="e.g. 192.168.0.X or 100.x.y.z">
+                    <button class="action-btn primary" onclick="connectToPeer()">Connect Node</button>
+                    <p id="connect-msg"></p>
+                    <div style="margin-top: 15px; border-top: 1px solid #444; padding-top: 10px;">
+                        <button class="action-btn secondary" onclick="openTravelGuide()">✈️ Travel Mode Guide</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TRAVEL GUIDE MODAL -->
+    <div id="travel-modal" class="modal" style="display: none;">
+        <div class="modal-content travel-modal-content">
+            <span class="close-btn" onclick="closeTravelGuide()">&times;</span>
+            <h2>✈️ Travel & Offline Mode</h2>
+            <div id="travel-content" class="travel-markdown">
+                Loading guide...
+            </div>
         </div>
     </div>
 

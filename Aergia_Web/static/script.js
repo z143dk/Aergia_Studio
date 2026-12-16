@@ -429,24 +429,107 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- Cinema Sync Logic ---
-    // --- Cinema Sync Logic ---
+    // --- Cinema Sync Logic (with 3-second audio fade-out, no video loop) ---
     const cinVideo = document.getElementById('cinema-video');
     const cinAudio = document.getElementById('cinema-audio');
     const cinBtn = document.getElementById('cin-play-btn');
+    const cinVolSlider = document.getElementById('cin-volume-slider');
+    const cinVolIcon = document.getElementById('cin-vol-icon');
+    const cinSeekSlider = document.getElementById('cin-seek-slider');
+    const cinTimeDisplay = document.getElementById('cin-time-display');
+    const cinSection = document.getElementById('cinema-section');
+    const CINEMA_FADE_SECONDS = 3.0;
+
+    let cinTargetVolume = cinVolSlider ? parseFloat(cinVolSlider.value) : 1;
+    let cinFadeRaf = null;
+
+    if (cinVideo) {
+        cinVideo.loop = false;
+        cinVideo.volume = 0;
+    }
+
+    function formatCinTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const mins = Math.floor(sec / 60);
+        const secs = Math.floor(sec % 60);
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function updateCinSeekUI() {
+        if (!cinVideo) return;
+        const dur = Number.isFinite(cinVideo.duration) ? cinVideo.duration : 0;
+        if (cinSeekSlider && dur > 0) {
+            cinSeekSlider.max = dur.toFixed(2);
+            cinSeekSlider.value = cinVideo.currentTime.toFixed(2);
+        }
+        if (cinTimeDisplay) {
+            cinTimeDisplay.textContent = `${formatCinTime(cinVideo.currentTime)} / ${formatCinTime(dur)}`;
+        }
+    }
+
+    function updateCinVolIcon(vol) {
+        if (!cinVolIcon) return;
+        if (vol <= 0) cinVolIcon.textContent = '🔇';
+        else if (vol < 0.5) cinVolIcon.textContent = '🔉';
+        else cinVolIcon.textContent = '🔊';
+    }
+
+    function applyCinemaAudioFade() {
+        if (!cinVideo || !cinAudio) return;
+        const duration = cinVideo.duration;
+        let computedVol = Math.max(0, Math.min(1, cinTargetVolume));
+        if (Number.isFinite(duration) && duration > 0) {
+            const remaining = duration - cinVideo.currentTime;
+            if (remaining <= CINEMA_FADE_SECONDS) {
+                const factor = Math.max(0, Math.min(1, remaining / CINEMA_FADE_SECONDS));
+                computedVol = Math.max(0, Math.min(1, cinTargetVolume * factor));
+            }
+        }
+        cinAudio.volume = computedVol;
+        if (cinSection) {
+            cinSection.dataset.audioVolume = computedVol.toFixed(3);
+            cinSection.dataset.videoTime = cinVideo.currentTime.toFixed(2);
+            cinSection.dataset.videoEnded = String(Boolean(cinVideo.ended));
+        }
+        updateCinSeekUI();
+    }
+
+    function stopCinemaFadeLoop() {
+        if (cinFadeRaf !== null) {
+            cancelAnimationFrame(cinFadeRaf);
+            cinFadeRaf = null;
+        }
+    }
+
+    function startCinemaFadeLoop() {
+        stopCinemaFadeLoop();
+        const tick = () => {
+            if (!cinVideo || cinVideo.paused || cinVideo.ended) {
+                cinFadeRaf = null;
+                return;
+            }
+            applyCinemaAudioFade();
+            cinFadeRaf = requestAnimationFrame(tick);
+        };
+        cinFadeRaf = requestAnimationFrame(tick);
+    }
 
     // 1. Toggle Play/Pause
     window.toggleCinema = function () {
+        if (!cinVideo || !cinAudio) return;
         if (cinVideo.paused) {
-            // Start Cinema
-            cinVideo.play();
-            cinAudio.currentTime = cinVideo.currentTime; // Sync start
-            cinAudio.play();
-            cinBtn.textContent = '⏸️ Pause';
-            cinBtn.style.opacity = '0.8';
-
-            // NOTE: We NO LONGER hide controls here. 
-            // CSS :hover handles visibility now.
+            if (cinVideo.ended) {
+                cinVideo.currentTime = 0;
+            }
+            cinAudio.currentTime = cinVideo.currentTime;
+            applyCinemaAudioFade();
+            cinVideo.play().catch(e => console.log('Cinema video play failed:', e));
+            cinAudio.play().catch(e => console.log('Cinema audio play failed:', e));
+            startCinemaFadeLoop();
+            if (cinBtn) {
+                cinBtn.textContent = '⏸️ Pause';
+                cinBtn.style.opacity = '0.8';
+            }
 
             // Pause Ambient
             if (music && !music.paused) {
@@ -455,53 +538,117 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else {
             // Pause Cinema
+            stopCinemaFadeLoop();
             cinVideo.pause();
             cinAudio.pause();
-            cinBtn.textContent = '▶️ Play Movie';
-            cinBtn.style.opacity = '1';
+            if (cinBtn) {
+                cinBtn.textContent = '▶️ Play Movie';
+                cinBtn.style.opacity = '1';
+            }
 
             // Resume Ambient if it was playing
             if (window.wasBgPlaying && music) {
-                music.play();
-                const playBtn = document.getElementById('play-pause-btn');
-                if (playBtn) playBtn.textContent = '⏸️';
+                music.play().catch(() => {});
+                const playBtnEl = document.getElementById('play-pause-btn');
+                if (playBtnEl) playBtnEl.textContent = '⏸️';
             }
         }
     };
 
     // 2. Restart Logic
     window.restartCinema = function () {
+        if (!cinVideo || !cinAudio) return;
         cinVideo.currentTime = 0;
         cinAudio.currentTime = 0;
+        applyCinemaAudioFade();
         if (cinVideo.paused) {
-            window.toggleCinema(); // Start playing if paused
+            window.toggleCinema();
+        } else {
+            startCinemaFadeLoop();
         }
     };
 
-    // 3. Volume Logic (Fixed)
-    const cinVolSlider = document.getElementById('cin-volume-slider');
-    if (cinVolSlider) {
-        cinVideo.volume = 0; // Ensure video is muted (it's muted in HTML too)
-        cinAudio.volume = cinVolSlider.value; // Sync audio to slider start
+    // 3. Volume Logic
+    if (cinVolSlider && cinAudio) {
+        cinTargetVolume = parseFloat(cinVolSlider.value);
+        cinAudio.volume = cinTargetVolume;
+        updateCinVolIcon(cinTargetVolume);
 
         cinVolSlider.addEventListener('input', (e) => {
-            cinAudio.volume = e.target.value;
+            cinTargetVolume = parseFloat(e.target.value);
+            applyCinemaAudioFade();
+            updateCinVolIcon(cinTargetVolume);
         });
+
+        if (cinVolIcon) {
+            cinVolIcon.addEventListener('click', () => {
+                if (cinTargetVolume > 0) {
+                    cinAudio.dataset.prevVol = cinTargetVolume;
+                    cinTargetVolume = 0;
+                } else {
+                    cinTargetVolume = parseFloat(cinAudio.dataset.prevVol || '1');
+                }
+                cinVolSlider.value = cinTargetVolume;
+                applyCinemaAudioFade();
+                updateCinVolIcon(cinTargetVolume);
+            });
+        }
     }
 
-    // Ensure Sync loop (in case of drift)
+    // Sync seek, smooth 3-second fade-out into video end, and clean stop on ended
     if (cinVideo && cinAudio) {
-        cinVideo.addEventListener('seeked', () => {
-            cinAudio.currentTime = cinVideo.currentTime;
+        if (cinSeekSlider) {
+            const handleSeek = (e) => {
+                const target = parseFloat(e.target.value);
+                if (Number.isFinite(target)) {
+                    cinVideo.currentTime = target;
+                    cinAudio.currentTime = target;
+                    applyCinemaAudioFade();
+                }
+            };
+            cinSeekSlider.addEventListener('input', handleSeek);
+            cinSeekSlider.addEventListener('change', handleSeek);
+        }
+
+        cinVideo.addEventListener('loadedmetadata', () => {
+            updateCinSeekUI();
+            applyCinemaAudioFade();
         });
 
-        // Stop audio when video ends
+        cinVideo.addEventListener('seeked', () => {
+            cinAudio.currentTime = cinVideo.currentTime;
+            applyCinemaAudioFade();
+        });
+
+        cinVideo.addEventListener('timeupdate', () => {
+            applyCinemaAudioFade();
+        });
+
+        cinVideo.addEventListener('play', () => {
+            startCinemaFadeLoop();
+        });
+
+        cinVideo.addEventListener('pause', () => {
+            stopCinemaFadeLoop();
+        });
+
         cinVideo.addEventListener('ended', () => {
+            stopCinemaFadeLoop();
+            cinAudio.volume = 0;
             cinAudio.pause();
             cinAudio.currentTime = 0;
-            cinBtn.textContent = '▶️ Replay';
+            if (cinSection) {
+                cinSection.dataset.audioVolume = '0.000';
+                cinSection.dataset.videoEnded = 'true';
+            }
+            if (cinBtn) {
+                cinBtn.textContent = '▶️ Replay';
+                cinBtn.style.opacity = '1';
+            }
 
-            if (window.wasBgPlaying && music) music.play();
+            if (window.wasBgPlaying && music) {
+                music.play().catch(() => {});
+            }
         });
     }
 
@@ -530,7 +677,14 @@ document.querySelectorAll('.god-card').forEach(card => {
 // Launch module
 function launchModule(godId) {
     const statusText = document.getElementById('status-text');
-    statusText.textContent = `Launching ${godId}...`;
+
+    if (godId === 'hermes') {
+        openHermes();
+        if (statusText) statusText.textContent = 'Hermes Control Center opened';
+        return;
+    }
+
+    if (statusText) statusText.textContent = `Launching ${godId}...`;
 
     // Open target window synchronously to bypass popup blocker
     let newWin = null;
@@ -615,6 +769,9 @@ function launchModule(godId) {
                     // Remove this specific listener to avoid conflict
                     document.body.onclick = null;
                 };
+            } else if (data.status === 'open_hermes_modal') {
+                openHermes();
+                if (statusText) statusText.textContent = 'Hermes Control Center opened';
             } else if (data.error) {
                 statusText.textContent = `Error: ${data.error}`;
                 statusText.style.color = '#e84118';
@@ -629,10 +786,20 @@ function launchModule(godId) {
 
 // Keyboard shortcuts
 document.addEventListener('keydown', function (e) {
-    // [FIX] Press 'Escape' to close Hive Terminal
+    // [FIX] Press 'Escape' to close open modals / Hive Terminal
     if (e.key === 'Escape') {
+        const travelModal = document.getElementById('travel-modal');
+        if (travelModal && travelModal.style.display !== 'none') {
+            closeTravelGuide();
+            return;
+        }
+        const hermesModal = document.getElementById('hermes-modal');
+        if (hermesModal && hermesModal.style.display !== 'none') {
+            closeHermes();
+            return;
+        }
         const term = document.getElementById('hive-terminal');
-        if (term.style.display !== 'none') {
+        if (term && term.style.display !== 'none') {
             toggleHive();
             return;
         }
@@ -680,26 +847,336 @@ function toggleCinemaMode() {
     const bgMusic = document.getElementById('bg-music');
     const closeBtn = document.getElementById('close-cinema');
 
-    if (cinemaOverlay.style.display === 'none') {
-        // OPEN CINEMA
-        cinemaOverlay.style.display = 'flex';
-        if (bgMusic) bgMusic.pause(); // Pause ambient theme
-        cinemaVideo.currentTime = 0;
-        cinemaVideo.play();
+    // Guard: dashboard embeds Cinema inline (#cinema-section) without #cinema-overlay
+    if (!cinemaOverlay) {
+        const cinemaSection = document.getElementById('cinema-section');
+        if (cinemaSection) {
+            cinemaSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (typeof window.toggleCinema === 'function') {
+            window.toggleCinema();
+        }
+        return;
+    }
 
-        // Close handler
-        closeBtn.onclick = () => {
-            cinemaOverlay.style.display = 'none';
-            cinemaVideo.pause();
-            if (bgMusic) bgMusic.play(); // Resume theme
-        };
+    if (cinemaOverlay.style.display === 'none' || cinemaOverlay.style.display === '') {
+        cinemaOverlay.style.display = 'flex';
+        if (bgMusic) bgMusic.pause();
+        if (cinemaVideo) {
+            cinemaVideo.currentTime = 0;
+            cinemaVideo.play().catch(() => {});
+        }
+        if (closeBtn) {
+            closeBtn.onclick = () => {
+                cinemaOverlay.style.display = 'none';
+                if (cinemaVideo) cinemaVideo.pause();
+                if (bgMusic) bgMusic.play().catch(() => {});
+            };
+        }
     } else {
-        // CLOSE CINEMA (Toggle)
         cinemaOverlay.style.display = 'none';
-        cinemaVideo.pause();
-        if (bgMusic) bgMusic.play();
+        if (cinemaVideo) cinemaVideo.pause();
+        if (bgMusic) bgMusic.play().catch(() => {});
     }
 }
+
+// --- HERMES MODAL & TRAVEL GUIDE MARKDOWN RENDERER ---
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function renderInlineMarkdown(text) {
+    const codeTokens = [];
+    let out = escapeHtml(text);
+
+    // Protect inline code spans first
+    out = out.replace(/`([^`]+)`/g, (_, code) => {
+        const idx = codeTokens.length;
+        codeTokens.push(`<code>${code}</code>`);
+        return `@@CODE_${idx}@@`;
+    });
+
+    // Markdown links: [label](https://...)
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+
+    // Bold (**text**) then italic (*text*)
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+    // Restore inline code spans
+    out = out.replace(/@@CODE_(\d+)@@/g, (_, idx) => codeTokens[Number(idx)] || '');
+    return out;
+}
+
+function renderTravelMarkdown(markdown) {
+    const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+    const html = [];
+    let i = 0;
+
+    while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+            i++;
+            continue;
+        }
+
+        // Fenced code blocks (```lang ... ```)
+        const fenceMatch = trimmed.match(/^```([a-zA-Z0-9_-]*)$/);
+        if (fenceMatch) {
+            const lang = fenceMatch[1] ? ` class="language-${escapeHtml(fenceMatch[1])}"` : '';
+            const codeLines = [];
+            i++;
+            while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                codeLines.push(lines[i]);
+                i++;
+            }
+            if (i < lines.length) i++; // skip closing fence
+            html.push(`<pre><code${lang}>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+            continue;
+        }
+
+        // Horizontal rule
+        if (/^---+$/.test(trimmed)) {
+            html.push('<hr>');
+            i++;
+            continue;
+        }
+
+        // Headings (#, ##, ###)
+        const hMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
+        if (hMatch) {
+            const tag = hMatch[1].length === 1 ? 'h3' : hMatch[1].length === 2 ? 'h4' : 'h5';
+            html.push(`<${tag}>${renderInlineMarkdown(hMatch[2])}</${tag}>`);
+            i++;
+            continue;
+        }
+
+        // Blockquotes (> ...)
+        if (/^>\s?/.test(trimmed)) {
+            const quoteLines = [];
+            while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+                quoteLines.push(`<p>${renderInlineMarkdown(lines[i].trim().replace(/^>\s?/, ''))}</p>`);
+                i++;
+            }
+            html.push(`<blockquote>${quoteLines.join('')}</blockquote>`);
+            continue;
+        }
+
+        // Ordered list (1. ...) with optional nested bullet list (* ...) or fenced code block
+        if (/^\d+\.\s+/.test(trimmed)) {
+            const items = [];
+            while (i < lines.length) {
+                const cur = lines[i];
+                const curTrim = cur.trim();
+                const olMatch = curTrim.match(/^\d+\.\s+(.*)$/);
+                if (olMatch) {
+                    let itemBody = renderInlineMarkdown(olMatch[1]);
+                    i++;
+                    const nestedBullets = [];
+                    const nestedBlocks = [];
+                    while (i < lines.length) {
+                        const sub = lines[i];
+                        const subTrim = sub.trim();
+                        if (!subTrim) {
+                            i++;
+                            break;
+                        }
+                        if (/^\s+[\*\-]\s+/.test(sub)) {
+                            nestedBullets.push(`<li>${renderInlineMarkdown(subTrim.replace(/^[\*\-]\s+/, ''))}</li>`);
+                            i++;
+                        } else if (/^\s+```/.test(sub)) {
+                            const langMatch = subTrim.match(/^```([a-zA-Z0-9_-]*)$/);
+                            const lang = langMatch && langMatch[1] ? ` class="language-${escapeHtml(langMatch[1])}"` : '';
+                            const codeLines = [];
+                            i++;
+                            while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                                codeLines.push(lines[i].replace(/^\s{4}/, ''));
+                                i++;
+                            }
+                            if (i < lines.length) i++;
+                            nestedBlocks.push(`<pre><code${lang}>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+                        } else {
+                            break;
+                        }
+                    }
+                    if (nestedBullets.length) itemBody += `<ul>${nestedBullets.join('')}</ul>`;
+                    if (nestedBlocks.length) itemBody += nestedBlocks.join('');
+                    items.push(`<li>${itemBody}</li>`);
+                } else {
+                    break;
+                }
+            }
+            html.push(`<ol>${items.join('')}</ol>`);
+            continue;
+        }
+
+        // Unordered list (* ... or - ...)
+        if (/^[\*\-]\s+/.test(trimmed)) {
+            const items = [];
+            while (i < lines.length && /^[\*\-]\s+/.test(lines[i].trim())) {
+                items.push(`<li>${renderInlineMarkdown(lines[i].trim().replace(/^[\*\-]\s+/, ''))}</li>`);
+                i++;
+            }
+            html.push(`<ul>${items.join('')}</ul>`);
+            continue;
+        }
+
+        // Paragraph
+        const paraLines = [];
+        while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^(#{1,3}\s+|>\s?|---+$|```|\d+\.\s+|[\*\-]\s+)/.test(lines[i].trim())
+        ) {
+            paraLines.push(renderInlineMarkdown(lines[i].trim()));
+            i++;
+        }
+        html.push(`<p>${paraLines.join('<br>')}</p>`);
+    }
+
+    return html.join('\n');
+}
+
+function openHermes() {
+    const modal = document.getElementById('hermes-modal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    checkHermesStatus();
+    fetchMyIP();
+}
+
+function closeHermes() {
+    const modal = document.getElementById('hermes-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function checkHermesStatus() {
+    const statusBox = document.getElementById('hermes-status-box');
+    if (!statusBox) return;
+    statusBox.innerHTML = 'Checking...';
+    statusBox.className = 'status-box loading';
+
+    fetch('/api/hermes/status')
+        .then(r => r.json())
+        .then(data => {
+            if (data.status === 'online') {
+                statusBox.innerHTML = '✅ ONLINE<br><small>Ready for Analysis</small>';
+                statusBox.className = 'status-box online';
+            } else {
+                statusBox.innerHTML = '🔴 OFFLINE<br><small>Run launch_exo.bat</small>';
+                statusBox.className = 'status-box offline';
+            }
+        })
+        .catch(() => {
+            statusBox.innerHTML = '⚠️ Status Unavailable';
+            statusBox.className = 'status-box offline';
+        });
+}
+
+function fetchMyIP() {
+    const ipDisplay = document.getElementById('hermes-ip-display');
+    if (!ipDisplay) return;
+    fetch('/api/hermes/my_ip')
+        .then(r => r.json())
+        .then(data => {
+            let text = `LAN IP: ${escapeHtml(data.ip || 'Unknown')}`;
+            if (data.tailscale) {
+                text += `<br><span style="color:#00d2d3">Tailscale: ${escapeHtml(data.tailscale)}</span>`;
+            }
+            ipDisplay.innerHTML = text;
+        })
+        .catch(() => {
+            ipDisplay.textContent = 'LAN IP: Unavailable';
+        });
+}
+
+function openTravelGuide() {
+    const modal = document.getElementById('travel-modal');
+    const contentEl = document.getElementById('travel-content');
+    if (!modal || !contentEl) return;
+    modal.style.display = 'flex';
+    contentEl.textContent = 'Loading guide...';
+
+    fetch('/api/hermes/travel_guide')
+        .then(r => r.json())
+        .then(data => {
+            contentEl.innerHTML = renderTravelMarkdown(data.content || '');
+        })
+        .catch(err => {
+            contentEl.textContent = `Error loading travel guide: ${err.message}`;
+        });
+}
+
+function closeTravelGuide() {
+    const modal = document.getElementById('travel-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function launchExoMaster() {
+    const statusBox = document.getElementById('hermes-status-box');
+    if (statusBox) statusBox.innerText = '🚀 Launching...';
+
+    fetch('/api/hermes/launch')
+        .then(r => r.json())
+        .then(data => {
+            if (!statusBox) return;
+            if (data.status === 'launched') {
+                statusBox.innerText = '✅ Starting...';
+                setTimeout(checkHermesStatus, 5000);
+            } else {
+                statusBox.innerText = '❌ Error: ' + (data.error || 'Unknown error');
+            }
+        })
+        .catch(() => {
+            if (statusBox) statusBox.innerText = '❌ API Error';
+        });
+}
+
+function connectToPeer() {
+    const ipInput = document.getElementById('target-ip');
+    const msg = document.getElementById('connect-msg');
+    if (!ipInput || !msg) return;
+    const ip = ipInput.value.trim();
+
+    if (!ip) {
+        msg.innerText = '❌ Enter an IP address';
+        return;
+    }
+
+    msg.innerText = '⏳ Sending command...';
+    fetch('/api/hermes/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_ip: ip })
+    })
+        .then(r => r.json())
+        .then(data => {
+            msg.innerText = data.error ? `❌ ${data.error}` : '✅ Command Sent! Check terminal.';
+        })
+        .catch(err => {
+            msg.innerText = `❌ ${err.message}`;
+        });
+}
+
+window.addEventListener('click', function (event) {
+    const modal = document.getElementById('hermes-modal');
+    const travelModal = document.getElementById('travel-modal');
+    if (modal && event.target === modal) {
+        closeHermes();
+    }
+    if (travelModal && event.target === travelModal) {
+        closeTravelGuide();
+    }
+});
 
 console.log('🧿 Aergia Dashboard Loaded');
 

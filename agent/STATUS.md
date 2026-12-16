@@ -1,114 +1,77 @@
-Task: Local Inspection, Screenshots, and Cinema Media Review Package for http://localhost:5000/ (Aergia Pantheon)
+Task: Pantheon Intro Capture + Fixes (M Key, Title Overlap, Travel Guide Markdown, 3s Cinema Audio Fade)
 State: DONE
-What happened: (1) Opened http://localhost:5000/ locally (no public tunnel opened), captured 10 main-screen screenshots in `agent/screenshots/`, and verified console/network/UI errors (including `Uncaught TypeError: Cannot read properties of null (reading 'style')` at `http://localhost:5000/static/script.js:380` on pressing `M`). (2) Copied original `cinema_video.mp4` (27.88 MB, 1280x720 H.264 24 fps, 00:01:12.04, with 48 kHz stereo AAC audio) and `cinema_audio.mp3` (5.27 MB, 44.1 kHz stereo MP3 249 kb/s, 00:02:54.18) into `agent/media/` (both well under the 50 MB threshold, so originals were copied without recompression; SHA-256 verified identical to `C:\Users\z143d\Aergia_Studio\Aergia_Web\static\assets\cinema\`). (3) Extracted 36 JPEG frames (1 frame every 2 seconds, 3.24 MB total) into `agent/media/frames/frame_001.jpg`–`frame_036.jpg`. (4) Committed and pushed cleanly to `origin/main` from `C:\Users\z143d\Projects\Aergia_Studio` with no `.env`, no secrets, and no public tunnel.
-Questions for Daniel or Muse: 1) Should we fix the `M` hotkey `toggleCinemaMode()` crash (`script.js:380`), header/media-player overlap, and Travel Guide markdown rendering next? 2) Do you want `C:\Users\z143d\Aergia_Studio` consolidated into `C:\Users\z143d\Projects\Aergia_Studio` once you're ready?
+What happened: Completed all requested items in order strictly inside `C:\Users\z143d\Projects\Aergia_Studio` (no `.env`, no secrets, no public tunnel, all LAN IPs blurred/redacted in screenshots): (1) Before changing any code, captured the live launch intro at `http://localhost:5000/` from page load through dashboard reveal and packaged it into `agent/media/intro/intro_capture.mp4` (0.43 MB, 720p review MP4) plus 28 timestamped frames in `agent/media/intro/frames/` (0.90 MB) — pre-change intro duration measured **62.24 s** from `DOMContentLoaded` (**62.59 s** from nav start); (2) Fixed `toggleCinemaMode()` in `Aergia_Web/static/script.js` so pressing `M` never throws when `#cinema-overlay`/`#close-cinema` are absent and cleanly toggles inline cinema playback; (3) Refactored the header and `#media-player` into a responsive `.top-utility-bar` above `<header>` (`dashboard.html` + `style.css`), eliminating title overlap at both `1280×900` and `768×900`; (4) Added `TRAVEL_MODE.md` (typo `"adaptible"` fixed to `"adaptable"`), Hermes API routes in `aergia_api.py`, `#hermes-modal`/`#travel-modal` in `dashboard.html`, and a clean XSS-safe Markdown renderer (`renderTravelMarkdown()`) in `script.js` rendering `*italic*`, `> blockquotes`, `[Download](url)` links, lists, and code blocks, plus `pointer-events: none` on `.god-card::before`; (5) Removed `loop` from `<video id="cinema-video">` and added a smooth 3-second audio fade-out ending cleanly at video end (`volume -> 0.000`, `ended = true`, button `▶️ Replay`, no loop) along with a seek slider; (6) Verified every fix live on `http://localhost:5000/` with 0 console/page errors, captured fresh verification screenshots (with LAN IPs redacted across all Hermes screenshots), and committed and pushed to `main`.
+Questions for Daniel or Muse: 1) Do you want the `C:\Users\z143d\Projects\Aergia_Studio` dashboard intro (`#entrance-overlay` Awaken button + 32.27 s intro) kept as-is, or shortened/auto-started? 2) Should `C:\Users\z143d\Aergia_Studio` be retired once you confirm everything needed is in `C:\Users\z143d\Projects\Aergia_Studio`?
 
 ---
 
-## 1. What App Is Running at `http://localhost:5000/`
+## 1. Launch Intro Capture (Captured Pre-Change at `http://localhost:5000/`)
 
-- **App Name:** **Aergia - The Pantheon** (`The Aergia Pantheon — Agentic OS - Choose Your Path`)
-- **Backend / Process:** Local Flask server (`aergia_api.py`, running under Python 3.12 from `C:\Users\z143d\Aergia_Studio`, PID `8568`) serving `Aergia_Web/templates/dashboard.html`, `Aergia_Web/static/script.js`, `Aergia_Web/static/style.css`, and `/assets/*`.
-- **Architecture:** Single-page launcher dashboard (no separate multi-page routes) with:
-  - Full-screen dark **Intro Overlay** (`#intro-overlay` with `Skip Intro ⏩`)
-  - Top-right floating **Media Player & Lyrics Panel** (`#media-player`: Play/Pause, volume slider, `Lyrics` dropdown for *Phoenix*)
-  - **13 Pantheon Module Cards** (`.pantheon-grid`):
-    1. **Athena** — Wisdom & General Chat (ChatLLM / `intelligence_router`)
-    2. **Prometheus** — Deep Reasoning & Research (Gemini / `intelligence_router`)
-    3. **Hephaestus** — Code Creation & Building (Antigravity)
-    4. **Aergia** — Rest & Healing (in-page ambient rest mode)
-    5. **Hermes** — Travel & Connection (Exo Labs Cluster Control & Diagnostics modal)
-    6. **Aura** — Energy & Wind (coming soon)
-    7. **Hestia** — Hearth & Home (coming soon)
-    8. **Hyperion** — AI Director & Oversight
-    9. **Midas** — Financial Engine
-    10. **Chimera** — Video & Media Engine (FAL.ai)
-    11. **Morai** — The Fates & Destiny
-    12. **Kairos** — Time & Scheduling
-    13. **Plutus** — Legacy & Final Output
-  - **Hermes Control Center Modal** (`#hermes-modal`) + nested **Travel & Offline Mode Guide Modal** (`#travel-modal`)
-  - **Aergia Rest & Healing Mode** (in-page ambient overlay triggered by clicking **Aergia**)
-  - **Aergia Cinema Section** (`#cinema-section`) with embedded `<video id="cinema-video">` at the bottom of the page
-  - **Footer Status Bar** (`#status-bar`)
-- **Observed API Endpoints (all HTTP 200 during inspection):**
-  - `GET /`, `GET /static/script.js`
-  - `GET /api/launch/athena`, `GET /api/launch/aergia`
-  - `GET /api/hermes/status`, `GET /api/hermes/my_ip`, `GET /api/hermes/travel_guide`
-- **Public Tunnel:** None opened (local capture only, as requested).
+- **Review Video:** [`agent/media/intro/intro_capture.mp4`](media/intro/intro_capture.mp4) — `448,265` bytes (**0.43 MB**, 720p H.264 `yuv420p`, well under 50 MB)
+- **Timestamped Frames:** `agent/media/intro/frames/01_t01.37s_black_opening.jpg` through `28_t63.79s_dashboard_post2.jpg` (**28 frames**, `947,869` bytes / **0.90 MB** total)
+- **Measured Pre-Change Intro Duration:**
+  - From `DOMContentLoaded`: **`62.24 s`** (`62,235 ms`)
+  - From navigation start: **`62.59 s`** (`62,586 ms`)
+  - Opening black delay before first `#intro-sequence` image appears: **`5.11 s`** from `DOMContentLoaded` (`setInterval` waits 1 full 5 s interval before tick 1)
+  - `#intro-logo` reveal (`opacity: 1; transform: scale(1.2)`): **`60.10 s`** from `DOMContentLoaded`
+  - `#intro-overlay` opacity fade start (`1s ease` -> `opacity: 0`): **`61.64 s`** from `DOMContentLoaded`
+  - `#intro-overlay` `display: none` (dashboard revealed): **`62.24 s`** from `DOMContentLoaded`
+- **What Triggers Its End:**
+  - **Pre-change live code (`C:\Users\z143d\Aergia_Studio`):** Automatic `DOMContentLoaded` loop running `setInterval(..., 5000)` for `totalSteps = 12` (`60 s`), then `finishIntro()` hides `#intro-sequence`, holds `#intro-logo` for `1500 ms`, fades `#intro-overlay` opacity to `0` over `1000 ms`, and sets `overlay.style.display = 'none'` (or clicking `#skip-btn` `Skip Intro ⏩` ends it immediately).
+  - **Updated repo (`C:\Users\z143d\Projects\Aergia_Studio`):** Clicking `#awaken-btn` (`👁️ Awaken Aergia`) starts `setInterval(..., 1500)` for `totalSteps = 20` (`30 s`), followed by the same `1500 ms` logo hold + `1000 ms` opacity fade -> `overlay.style.display = 'none'` (verified live at **`32.27 s`** / `32,267 ms`), or clicking `Skip Intro ⏩` ends it immediately.
 
 ---
 
-## 2. Screenshots (`agent/screenshots/`)
+## 2. Changes Made in `C:\Users\z143d\Projects\Aergia_Studio`
 
-| File | Screen / State | What It Shows |
-| --- | --- | --- |
-| [`01_intro_screen.png`](screenshots/01_intro_screen.png) | Intro Overlay (`#intro-overlay`) | Full-screen black cinematic intro screen with the gold-bordered `SKIP INTRO ⏩` button in the bottom-right corner. |
-| [`02_pantheon_home_top.png`](screenshots/02_pantheon_home_top.png) | Main Dashboard (Top) | `THE AERGIA PANTHEON` cyan header, `Agentic OS - Choose Your Path` subtitle, floating top-right audio/lyrics bar (overlapping the right side of the heading), top cards (**Athena**, **Prometheus**, **Hephaestus**, **Aergia**), and `Ready` footer status bar. |
-| [`03_pantheon_grid_middle.png`](screenshots/03_pantheon_grid_middle.png) | Pantheon Grid (Middle) | Scrolled mid-page view showing **Hephaestus**, **Aergia**, **Hermes** (*Exo Labs Cluster Control & Diagnostics*), **Aura**, **Hestia**, and **Hyperion**. |
-| [`04_pantheon_grid_lower.png`](screenshots/04_pantheon_grid_lower.png) | Pantheon Grid (Lower) | Scrolled lower-page view showing **Hestia**, **Hyperion**, **Midas** (*Financial Engine*), **Chimera** (*AI video generation powered by FAL.ai*), plus **Morai** (dark square icon backdrop) and **Kairos** below. |
-| [`05_hover_and_launch_athena.png`](screenshots/05_hover_and_launch_athena.png) | Card Focus & Launch (**Athena**) | After clicking **Athena** (`/api/launch/athena` HTTP 200): full-bleed `Athena_Banner.png` library backdrop activates, sibling cards dim, and the footer updates to `✓ Athena launched successfully`. |
-| [`06_lyrics_panel.png`](screenshots/06_lyrics_panel.png) | Lyrics Dropdown (`#lyrics-panel`) | Clicking `📜 Lyrics` opens the translucent `🎶 Phoenix` scrollable lyrics drawer, overlapping the top-right **Prometheus** card. |
-| [`07_hermes_control_center.png`](screenshots/07_hermes_control_center.png) | Hermes Control Center (`#hermes-modal`) | Clicking **Hermes** opens the Exo Labs Cluster Management modal showing `✅ ONLINE / Ready for Analysis`, `LAN IP: 192.168.0.52`, `Refresh Status`, `🚀 Launch Master Node`, `Link to Peer` IP input (`e.g. 192.168.0.X or 100.x.` clipped slightly on right), `Connect Node`, and `✈️ Travel Mode Guide`. |
-| [`08_hermes_travel_guide.png`](screenshots/08_hermes_travel_guide.png) | Travel & Offline Mode (`#travel-modal`) | Clicking `✈️ Travel Mode Guide` loads `/api/hermes/travel_guide` with Tailscale VPN and Surfshark coexistence instructions; raw markdown tokens (`*privacy*`, `> Note...`, `[Download](https://...)`) and typo `"adaptible"` are visible. |
-| [`09_aergia_rest_mode.png`](screenshots/09_aergia_rest_mode.png) | Aergia Rest & Healing Mode | Clicking **Aergia** (`/api/launch/aergia`) blurs the header, dims the card grid, brings the centered `aergia` emblem/backdrop forward, and sets the footer to `🌙 Aergia Mode: Rest & Heal...`. Clicking the page exits cleanly back to `Ready`. |
-| [`10_aergia_cinema.png`](screenshots/10_aergia_cinema.png) | Bottom / Aergia Cinema (`#cinema-section`) | Shows **Plutus** (*Legacy & Final Output*) above the horizontal divider and the `🎬 AERGIA CINEMA` embedded video player (`#cinema-video`) displaying a beach scene (`Veo`). |
-
----
-
-## 3. Errors & Issues Observed
-
-### Console / JavaScript Errors
-1. **Uncaught TypeError on `M` Hotkey (`toggleCinemaMode`)**
-   - **Exact Error:** `Uncaught TypeError: Cannot read properties of null (reading 'style')` at `http://localhost:5000/static/script.js:380`
-   - **Root Cause (verified in `Aergia_Web/static/script.js` lines 369–380):** Pressing `M` (`KeyM`) invokes `toggleCinemaMode()`, which reads `cinemaOverlay.style.display`, where `cinemaOverlay = document.getElementById('cinema-overlay')`. Neither `#cinema-overlay` nor `#close-cinema` exists in the served `dashboard.html` (the video is embedded inline in `#cinema-section` instead), so `cinemaOverlay` is `null`.
-
-### Network Warnings
-2. **Aborted Media Range Requests (`net::ERR_ABORTED`)**
-   - Multiple browser range requests to `http://localhost:5000/static/assets/cinema/cinema_video.mp4` and `http://localhost:5000/static/assets/cinema/cinema_audio.mp3` logged `net::ERR_ABORTED` (status `0`) during load/scroll, although initial `206 Partial Content` responses succeeded and the `<video>` element rendered visually.
-
-### Visual / UI Polish Issues
-3. **Header vs. Floating Media Player Overlap:** The fixed/floating top-right `#media-player` control bar overlaps the right edge of the `THE AERGIA PANTHEON` title at both narrow and 1280×900 desktop viewports (visible in `02_pantheon_home_top.png`).
-4. **Card Icon Backgrounds:** 12 of the 13 Pantheon icons render as opaque white squares clipped inside circular cyan borders, whereas **Morai** renders with a dark square inside the circle (visible in `02_pantheon_home_top.png` and `04_pantheon_grid_lower.png`).
-5. **Hermes Input Placeholder Clipping:** In `#hermes-modal`, the `Link to Peer` input placeholder (`e.g. 192.168.0.X or 100.x.`) is slightly clipped on its right edge (`07_hermes_control_center.png`).
-6. **Incomplete Markdown Parsing & Typo in Travel Guide:** `#travel-modal` only parses a subset of markdown, leaving literal `*italic*`, `> blockquote`, and `[Download](url)` syntax visible, and includes the spelling typo `"adaptible"` (`08_hermes_travel_guide.png`).
-7. **Lyrics Drawer Overlap:** Opening `#lyrics-panel` covers the upper-right **Prometheus** card (`06_lyrics_panel.png`).
-8. **Hidden Empty `<img>`:** One hidden `<img>` element in the intro container has empty `src=""` and `alt=""`.
+1. **M Key Crash Fix (`Aergia_Web/static/script.js`):**
+   - Guarded `toggleCinemaMode()` against missing `#cinema-overlay`, `#close-cinema`, `#cinema-video`, and `#bg-music`.
+   - When `#cinema-overlay` is absent (inline Cinema layout), pressing `M` smoothly scrolls `#cinema-section` into view and invokes `window.toggleCinema()`.
+   - Also extended `Escape` handling to close `#travel-modal` and `#hermes-modal` cleanly.
+2. **Header / `#media-player` Overlap Fix (`Aergia_Web/templates/dashboard.html`, `Aergia_Web/static/style.css`):**
+   - Replaced absolute-positioned `#media-player` (`top: 110px; right: 30px`) and hardcoded-offset header buttons with a responsive flexbox `.top-utility-bar` placed cleanly above `<header>`.
+   - Anchored `#lyrics-panel` below `#player-controls` (`z-index: 600`) so opening Lyrics never shifts the header.
+   - Added responsive breakpoints (`max-width: 900px` and `max-width: 768px`) so `.top-utility-bar` wraps cleanly above `<h1>🧿 The Aergia Pantheon</h1>`.
+   - Added `pointer-events: none` to `.god-card::before` and `.agent-card::after` so pseudo-element overlays never intercept clicks on `.launch-btn`.
+3. **Hermes Control Center & Travel Guide Markdown Fix (`TRAVEL_MODE.md`, `aergia_api.py`, `dashboard.html`, `style.css`, `script.js`):**
+   - Added `TRAVEL_MODE.md` with `"adaptible"` corrected to **`"adaptable"`**.
+   - Added `/api/hermes/status`, `/api/hermes/my_ip`, `/api/hermes/travel_guide`, `/api/hermes/launch`, and `/api/hermes/connect` in `aergia_api.py` (defaulting `AERGIA_PORT` to `5000` with `AERGIA_NO_RELOADER` support).
+   - Added `#hermes-modal` (full-width unclipped peer IP input) and `#travel-modal` with `renderTravelMarkdown()` supporting `#`/`##`/`###` headings, `**bold**`, `*italic*`, `> blockquotes`, `[label](https://...)` links, inline `` `code` ``, fenced code blocks, horizontal rules, and ordered/nested bullet lists (HTML-escaped before rendering).
+4. **Cinema 3-Second Audio Fade-Out & No Video Loop (`dashboard.html`, `style.css`, `script.js`):**
+   - Removed the `loop` attribute from `<video id="cinema-video">` (`cinVideo.loop = false`).
+   - Implemented `CINEMA_FADE_SECONDS = 3.0` linear ramp via `requestAnimationFrame` + `timeupdate` (`cinTargetVolume * clamp((duration - currentTime) / 3.0, 0, 1)`), ramping `cinema-audio` smoothly to `0.000` right as the 72.04 s video finishes, pausing/resetting audio on `ended`, and updating `#cin-play-btn` to `▶️ Replay`.
+   - Added a seek bar (`#cin-seek-slider`) and elapsed/total time readout (`#cin-time-display`) to `.cinema-controls`.
 
 ---
 
-## 4. Pantheon Cinema Media & Extracted Frames (`agent/media/`)
+## 3. Live Verification Results (`http://localhost:5000/`)
 
-Both original files are under the 50 MB threshold, so original copies were placed in `agent/media/` without compression (SHA-256 hashes verified identical between `C:\Users\z143d\Aergia_Studio\Aergia_Web\static\assets\cinema\` and `C:\Users\z143d\Projects\Aergia_Studio\Aergia_Web\static\assets\cinema\`):
+All checks verified live against `C:\Users\z143d\Projects\Aergia_Studio\aergia_api.py` on port `5000` with **0** `console.error` / `pageerror` exceptions:
 
-### `agent/media/cinema_video.mp4`
-- **File Size:** `29,233,503` bytes (`27.88 MB`) — original (no compression required)
-- **SHA-256:** `E15DB3C5B077C0916333CB61690F0DE8FC39490B2B8BE68EC9250F7B0F300D8C`
-- **Container:** MP4 (`isom`/`iso2`/`avc1`/`mp41`, `Lavf61.7.100`)
-- **Duration:** `00:01:12.04` (`72.04 s`)
-- **Overall Bitrate:** `3,246 kb/s`
-- **Video Track (`Stream #0:0`):** H.264 High (`avc1`), `yuv420p`, **1280×720** (720p), **24 fps**, `3,111 kb/s`
-- **Embedded Audio Track (`Stream #0:1`):** AAC-LC (`mp4a`), **48,000 Hz**, **stereo**, `fltp`, `131 kb/s`
+- **Intro playback:** `#awaken-btn` -> full intro played naturally to dashboard reveal (`#intro-overlay` `display: none`) in **`32.27 s`** (`32,267 ms`), 0 errors.
+- **No title overlap (`1280×900` & `768×900`):** Verified via bounding rects (`#media-player` bottom sits above `header h1` top at both desktop `1280×900` and narrow `768×900`).
+- **`M` key:** First press scrolled to `#cinema-section` and toggled `#cin-play-btn` to `⏸️ Pause`; second press paused (`▶️ Play Movie`). **0** errors.
+- **Travel Guide Markdown:** Rendered DOM verified `em: 5`, `blockquote: 1`, `a: 2`, `pre: 2`, `code: 6`, `ol: 4`, `ul: 3`, `strong: 21`; `"adaptable"` present (`true`), `"adaptible"` absent (`false`), raw markdown syntax (`*privacy*`, `> Note`, `[Download](http`) absent (`false`).
+- **Cinema 3-second fade-out & no loop:** Verified `loop` attribute absent (`null`), sought to `67.00 s` of `72.04 s`:
+  - `67.00 s`–`68.79 s`: `audioVolume = 1.000`, `ended = false`
+  - `69.10 s`: `0.979` -> `69.42 s`: `0.874` -> `69.74 s`: `0.768` -> `70.05 s`: `0.658` -> `70.39 s`: `0.552` -> `70.70 s`: `0.446` -> `71.02 s`: `0.341` -> `71.35 s`: `0.230` -> `71.67 s`: `0.124` -> `71.99 s`: `0.016`
+  - `72.04 s`: `audioVolume = 0.000`, `ended = true`, button `▶️ Replay`
+  - `+2.2 s` post-end: stayed at `72.04 s`, `ended = true`, `audioVolume = 0.000` (confirmed **no loop**).
 
-### `agent/media/cinema_audio.mp3`
-- **File Size:** `5,529,037` bytes (`5.27 MB`) — original (no compression required)
-- **SHA-256:** `633680B8B6DA97B7D07E94C1356F41BF51CAB53620305E7405C092242B7446C4`
-- **Container:** MP3 (`LAME3.99r`)
-- **Duration:** `00:02:54.18` (`174.18 s`)
-- **Overall Bitrate:** `253 kb/s`
-- **Audio Track (`Stream #0:0`):** MP3, **44,100 Hz**, **stereo**, `fltp`, `249 kb/s` (ReplayGain track gain `-8.20 dB`)
-- **Attached Cover Art (`Stream #0:1`):** MJPEG `700×700` front cover
-- **ID3 Metadata:** Title `223`, Artist `Rok Nardin, Frank William`, Date `2025`, ISRC `QT3FF2575255`, Comment `Visit https://roknardin.bandcamp.com`
-
-### Extracted Video Frames (`agent/media/frames/`)
-- **Extraction Command:** `ffmpeg -i cinema_video.mp4 -vf fps=0.5 -q:v 3 frames/frame_%03d.jpg` (1 frame every 2 seconds)
-- **Files:** `frame_001.jpg` through `frame_036.jpg` (**36 frames** total, `1280×720` JPEG)
-- **Total Frames Size:** `3,395,851` bytes (`3.24 MB`)
-- **Spot-checked visual progression:** Beach / ethereal guide scene (`frame_001.jpg`) -> beach / surfboard transition into Greek temple ruins (`frame_018.jpg`) -> levitating meditation inside glowing Pantheon zodiac emblem (`frame_036.jpg`).
+### Fresh Verification Screenshots (`agent/screenshots/`, LAN IPs Blurred/Hidden)
+- [`v2_01_home_desktop.png`](screenshots/v2_01_home_desktop.png) — `1280×900` dashboard, zero overlap between `#media-player` / utility bar and `THE AERGIA PANTHEON`
+- [`v2_02_home_narrow.png`](screenshots/v2_02_home_narrow.png) — `768×900` narrow dashboard, wrapped utility bar cleanly above title
+- [`v2_03_hermes_modal.png`](screenshots/v2_03_hermes_modal.png) — Hermes Control Center modal (`ONLINE`, unclipped peer input, **LAN IP blurred/redacted**)
+- [`v2_04_travel_guide_top.png`](screenshots/v2_04_travel_guide_top.png) — Travel & Offline Mode modal top (`"adaptable"`, styled blockquote, italic text, clickable `Download` links)
+- [`v2_05_travel_guide_lower.png`](screenshots/v2_05_travel_guide_lower.png) — Travel & Offline Mode modal lower (styled inline code pills, fenced bash block, ordered/nested lists)
+- [`v2_06_cinema_replay.png`](screenshots/v2_06_cinema_replay.png) — Aergia Cinema stopped at `1:12 / 1:12` showing `▶️ Replay` (no loop)
+- *(Also redacted the LAN IP in earlier [`07_hermes_control_center.png`](screenshots/07_hermes_control_center.png) so no screenshot in `agent/screenshots/` exposes a LAN IP.)*
 
 ---
 
-## 5. Git / Repo Sync Note
+## 4. Pantheon Cinema Media Inventory (`agent/media/`)
 
-- The live server process (`aergia_api.py`) is running from `C:\Users\z143d\Aergia_Studio`, whose local `main` branch (`7b2e5a50`) is on the pre-scrub history diverged from `origin/main` and contains untracked local credentials/files (`.env`, `mqtt_passwords.txt`, etc.).
-- To keep `origin/main` clean and avoid touching or committing any secrets, `agent/STATUS.md`, `agent/screenshots/*.png`, `agent/media/cinema_video.mp4`, `agent/media/cinema_audio.mp3`, and `agent/media/frames/frame_*.jpg` were committed and pushed from the clean clone at `C:\Users\z143d\Projects\Aergia_Studio`.
-- `agent/TASK.md` was not modified.
+- [`agent/media/cinema_video.mp4`](media/cinema_video.mp4): `29,233,503` bytes (`27.88 MB`), `00:01:12.04`, `1280×720` H.264 High 24 fps (`3,111 kb/s`), embedded AAC-LC 48 kHz stereo (`131 kb/s`)
+- [`agent/media/cinema_audio.mp3`](media/cinema_audio.mp3): `5,529,037` bytes (`5.27 MB`), `00:02:54.18`, MP3 44.1 kHz stereo (`249 kb/s`), ID3: *223* — Rok Nardin, Frank William (2025)
+- `agent/media/frames/frame_001.jpg`–`frame_036.jpg`: 36 JPEG frames (1 every 2 s), `3,395,851` bytes (`3.24 MB`) total
+- [`agent/media/intro/intro_capture.mp4`](media/intro/intro_capture.mp4): `448,265` bytes (`0.43 MB`), 720p H.264 pre-change launch intro review copy + 28 timestamped frames in `agent/media/intro/frames/` (`0.90 MB`)
