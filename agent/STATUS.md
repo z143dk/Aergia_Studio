@@ -1,7 +1,7 @@
-Task: Local Inspection & Screenshots of http://localhost:5000/ (Aergia Pantheon)
+Task: Local Inspection, Screenshots, and Cinema Media Review Package for http://localhost:5000/ (Aergia Pantheon)
 State: DONE
-What happened: Opened http://localhost:5000/ locally in the browser (no public tunnel opened), inspected the full single-page application and all interactive views, saved 10 screenshots under `agent/screenshots/`, and verified console/network/UI issues. Confirmed the running app is **Aergia - The Pantheon** (`aergia_api.py`, Flask dashboard served from `C:\Users\z143d\Aergia_Studio`). Found one uncaught JS error (`Uncaught TypeError: Cannot read properties of null (reading 'style')` at `http://localhost:5000/static/script.js:380` when pressing `M` for Cinema Mode because `#cinema-overlay` is missing from the served HTML), transient `net::ERR_ABORTED` media range requests on cinema assets, and several visual polish issues detailed below. Committed and pushed cleanly to `origin/main` via `C:\Users\z143d\Projects\Aergia_Studio` (avoiding the diverged pre-scrub local history in `C:\Users\z143d\Aergia_Studio`).
-Questions for Daniel or Muse: 1) Should we fix the `M` hotkey `toggleCinemaMode()` crash (`script.js:380`) and the header/media-player overlap + Travel Guide markdown rendering next? 2) Do you want `C:\Users\z143d\Aergia_Studio` migrated/consolidated into `C:\Users\z143d\Projects\Aergia_Studio` once you're ready?
+What happened: (1) Opened http://localhost:5000/ locally (no public tunnel opened), captured 10 main-screen screenshots in `agent/screenshots/`, and verified console/network/UI errors (including `Uncaught TypeError: Cannot read properties of null (reading 'style')` at `http://localhost:5000/static/script.js:380` on pressing `M`). (2) Copied original `cinema_video.mp4` (27.88 MB, 1280x720 H.264 24 fps, 00:01:12.04, with 48 kHz stereo AAC audio) and `cinema_audio.mp3` (5.27 MB, 44.1 kHz stereo MP3 249 kb/s, 00:02:54.18) into `agent/media/` (both well under the 50 MB threshold, so originals were copied without recompression; SHA-256 verified identical to `C:\Users\z143d\Aergia_Studio\Aergia_Web\static\assets\cinema\`). (3) Extracted 36 JPEG frames (1 frame every 2 seconds, 3.24 MB total) into `agent/media/frames/frame_001.jpg`–`frame_036.jpg`. (4) Committed and pushed cleanly to `origin/main` from `C:\Users\z143d\Projects\Aergia_Studio` with no `.env`, no secrets, and no public tunnel.
+Questions for Daniel or Muse: 1) Should we fix the `M` hotkey `toggleCinemaMode()` crash (`script.js:380`), header/media-player overlap, and Travel Guide markdown rendering next? 2) Do you want `C:\Users\z143d\Aergia_Studio` consolidated into `C:\Users\z143d\Projects\Aergia_Studio` once you're ready?
 
 ---
 
@@ -76,8 +76,39 @@ Questions for Daniel or Muse: 1) Should we fix the `M` hotkey `toggleCinemaMode(
 
 ---
 
-## 4. Git / Repo Sync Note
+## 4. Pantheon Cinema Media & Extracted Frames (`agent/media/`)
+
+Both original files are under the 50 MB threshold, so original copies were placed in `agent/media/` without compression (SHA-256 hashes verified identical between `C:\Users\z143d\Aergia_Studio\Aergia_Web\static\assets\cinema\` and `C:\Users\z143d\Projects\Aergia_Studio\Aergia_Web\static\assets\cinema\`):
+
+### `agent/media/cinema_video.mp4`
+- **File Size:** `29,233,503` bytes (`27.88 MB`) — original (no compression required)
+- **SHA-256:** `E15DB3C5B077C0916333CB61690F0DE8FC39490B2B8BE68EC9250F7B0F300D8C`
+- **Container:** MP4 (`isom`/`iso2`/`avc1`/`mp41`, `Lavf61.7.100`)
+- **Duration:** `00:01:12.04` (`72.04 s`)
+- **Overall Bitrate:** `3,246 kb/s`
+- **Video Track (`Stream #0:0`):** H.264 High (`avc1`), `yuv420p`, **1280×720** (720p), **24 fps**, `3,111 kb/s`
+- **Embedded Audio Track (`Stream #0:1`):** AAC-LC (`mp4a`), **48,000 Hz**, **stereo**, `fltp`, `131 kb/s`
+
+### `agent/media/cinema_audio.mp3`
+- **File Size:** `5,529,037` bytes (`5.27 MB`) — original (no compression required)
+- **SHA-256:** `633680B8B6DA97B7D07E94C1356F41BF51CAB53620305E7405C092242B7446C4`
+- **Container:** MP3 (`LAME3.99r`)
+- **Duration:** `00:02:54.18` (`174.18 s`)
+- **Overall Bitrate:** `253 kb/s`
+- **Audio Track (`Stream #0:0`):** MP3, **44,100 Hz**, **stereo**, `fltp`, `249 kb/s` (ReplayGain track gain `-8.20 dB`)
+- **Attached Cover Art (`Stream #0:1`):** MJPEG `700×700` front cover
+- **ID3 Metadata:** Title `223`, Artist `Rok Nardin, Frank William`, Date `2025`, ISRC `QT3FF2575255`, Comment `Visit https://roknardin.bandcamp.com`
+
+### Extracted Video Frames (`agent/media/frames/`)
+- **Extraction Command:** `ffmpeg -i cinema_video.mp4 -vf fps=0.5 -q:v 3 frames/frame_%03d.jpg` (1 frame every 2 seconds)
+- **Files:** `frame_001.jpg` through `frame_036.jpg` (**36 frames** total, `1280×720` JPEG)
+- **Total Frames Size:** `3,395,851` bytes (`3.24 MB`)
+- **Spot-checked visual progression:** Beach / ethereal guide scene (`frame_001.jpg`) -> beach / surfboard transition into Greek temple ruins (`frame_018.jpg`) -> levitating meditation inside glowing Pantheon zodiac emblem (`frame_036.jpg`).
+
+---
+
+## 5. Git / Repo Sync Note
 
 - The live server process (`aergia_api.py`) is running from `C:\Users\z143d\Aergia_Studio`, whose local `main` branch (`7b2e5a50`) is on the pre-scrub history diverged from `origin/main` and contains untracked local credentials/files (`.env`, `mqtt_passwords.txt`, etc.).
-- To keep `origin/main` clean and avoid touching or committing any secrets, this report (`agent/STATUS.md`) and all 10 PNGs (`agent/screenshots/*.png`) were committed and pushed from a clean clone at `C:\Users\z143d\Projects\Aergia_Studio`.
+- To keep `origin/main` clean and avoid touching or committing any secrets, `agent/STATUS.md`, `agent/screenshots/*.png`, `agent/media/cinema_video.mp4`, `agent/media/cinema_audio.mp3`, and `agent/media/frames/frame_*.jpg` were committed and pushed from the clean clone at `C:\Users\z143d\Projects\Aergia_Studio`.
 - `agent/TASK.md` was not modified.
