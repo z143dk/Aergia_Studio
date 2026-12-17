@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>N1 — Track your rebuild | I am Daniel / Aergia Studio</title>
+  <meta name="description" content="N1 is a calm, local-first personal health self-experiment tracker built for clarity, routine adherence, and 1-page doctor summaries.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Top Header & Desktop Navigation -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <button type="button" class="brand-lockup" data-nav="landing" aria-label="Go to N1 home">
+        <span class="brand-mark" aria-hidden="true">N1</span>
+        <span class="brand-text">
+          <span class="brand-name">N1</span>
+          <span class="brand-sub">I am Daniel &middot; Aergia Studio</span>
+        </span>
+      </button>
+
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <button type="button" class="nav-link active" data-nav="landing">Home</button>
+        <button type="button" class="nav-link" data-nav="checkin">Check-In</button>
+        <button type="button" class="nav-link" data-nav="routine">Routine</button>
+        <button type="button" class="nav-link" data-nav="symptoms">Symptoms</button>
+        <button type="button" class="nav-link" data-nav="labs">Labs</button>
+        <button type="button" class="nav-link" data-nav="charts">Charts</button>
+        <button type="button" class="nav-link" data-nav="export">Doctor Export</button>
+      </nav>
+
+      <div class="header-mode">
+        <button type="button" id="mode-toggle-btn" class="mode-pill" aria-live="polite">
+          <span class="mode-dot" aria-hidden="true"></span>
+          <span id="mode-toggle-label">Demo Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Context Banner (Demo vs Local Privacy Notice) -->
+  <div id="mode-banner" class="mode-banner no-print" role="status">
+    <div class="banner-inner">
+      <p id="mode-banner-text">
+        <strong>Demo Mode active:</strong> Viewing sanitized 362.3 lb &rarr; 283.2 lb rebuild journey. All edits stay local on this device.
+      </p>
+      <div class="banner-actions">
+        <button type="button" id="banner-switch-btn" class="btn-inline">Switch to My Blank Log</button>
+        <button type="button" id="banner-reset-demo-btn" class="btn-inline">Reset Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <!-- 1. LANDING VIEW -->
+    <section id="view-landing" class="view active" aria-labelledby="landing-heading">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">Personal Self-Experiment Tracker &middot; Local-First</span>
+          <h1 id="landing-heading">N1 &mdash; Track your rebuild.</h1>
+          <p class="hero-lead">
+            A calm, readable daily log built for people tracking real-world habits, energy, sleep, symptoms, and lab trends&mdash;and bringing a clear one-page summary to every doctor visit.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary" data-nav="checkin">Start Today&rsquo;s Check-In</button>
+            <button type="button" class="btn btn-secondary" data-nav="charts">View Rebuild Charts</button>
+            <button type="button" class="btn btn-outline" data-nav="export">1-Page Doctor Export</button>
+          </div>
+        </div>
+
+        <aside class="story-card" aria-label="Daniel's rebuild story">
+          <div class="story-header">
+            <span class="story-tag">Daniel&rsquo;s Story &middot; Rebuilding at 54</span>
+            <div class="story-metric-row">
+              <div class="story-stat">
+                <span class="stat-label">Starting Weight</span>
+                <span class="stat-num">362.3 <small>lb</small></span>
+              </div>
+              <span class="stat-arrow" aria-hidden="true">&rarr;</span>
+              <div class="story-stat highlight">
+                <span class="stat-label">Current</span>
+                <span class="stat-num">283.2 <small>lb</small></span>
+              </div>
+              <div class="story-stat delta">
+                <span class="stat-label">Change</span>
+                <span class="stat-num">&minus;79.1 <small>lb</small></span>
+              </div>
+            </div>
+          </div>
+          <p class="story-body">
+            At 54, Daniel started logging one honest check-in a day&mdash;weight, sleep, energy, pain, routines, and lab markers&mdash;moving from <strong>362.3 lb to 283.2 lb</strong> through steady, measurable habits reviewed alongside his physician. N1 turns that simple notebook discipline into a private tool anyone can use.
+          </p>
+        </aside>
+      </div>
+
+      <!-- Snapshot KPI Strip -->
+      <div class="kpi-grid" aria-label="Current summary metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Latest Weight</span>
+          <strong class="kpi-value" id="kpi-weight">&mdash;</strong>
+          <span class="kpi-sub" id="kpi-weight-delta">No entries yet</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Check-In Streak</span>
+          <strong class="kpi-value" id="kpi-streak">0 days</strong>
+          <span class="kpi-sub" id="kpi-checkin-count">0 total check-ins</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">7-Day Avg Sleep</span>
+          <strong class="kpi-value" id="kpi-sleep">&mdash;</strong>
+          <span class="kpi-sub" id="kpi-energy">Avg energy: &mdash;</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Routine Adherence</span>
+          <strong class="kpi-value" id="kpi-adherence">&mdash;</strong>
+          <span class="kpi-sub" id="kpi-adherence-sub">Today&rsquo;s progress</span>
+        </div>
+      </div>
+
+      <!-- Safety & Privacy Promise -->
+      <div class="safety-panel" aria-labelledby="safety-heading">
+        <h2 id="safety-heading">Safety &amp; Privacy First</h2>
+        <div class="safety-grid">
+          <div class="safety-item">
+            <h3>Tracking Only &mdash; Never Medical Advice</h3>
+            <p>N1 does not offer medical advice, diagnoses, dosing recommendations, sourcing links, or compound sales. Every routine item and lab entry is strictly user-entered for personal reflection and physician review.</p>
+          </div>
+          <div class="safety-item">
+            <h3>Your Data Stays on Your Device</h3>
+            <p>All logs live locally in your browser&rsquo;s storage. Nothing is uploaded, tracked, or shared unless you explicitly tap Print/PDF or Export JSON.</p>
+          </div>
+          <div class="safety-item">
+            <h3>Built for Calm, 50+ Readability</h3>
+            <p>Large tap targets, clear typography, high contrast, and distraction-free screens make daily logging effortless on phone or desktop.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Jump Feature Cards -->
+      <div class="feature-grid">
+        <button type="button" class="feature-tile" data-nav="checkin">
+          <span class="tile-title">Daily Check-In</span>
+          <span class="tile-desc">Log weight, sleep, energy, pain, mood, and notes in under 60 seconds.</span>
+        </button>
+        <button type="button" class="feature-tile" data-nav="routine">
+          <span class="tile-title">Routine Builder</span>
+          <span class="tile-desc">Organize Morning, Afternoon, and Night habits with simple daily check-offs.</span>
+        </button>
+        <button type="button" class="feature-tile" data-nav="symptoms">
+          <span class="tile-title">Symptom Log</span>
+          <span class="tile-desc">Record severity, start/end dates, and context to share with your clinician.</span>
+        </button>
+        <button type="button" class="feature-tile" data-nav="labs">
+          <span class="tile-title">Labs &amp; Trends</span>
+          <span class="tile-desc">Enter your lab results manually and visualize longitudinal changes.</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. DAILY CHECK-IN VIEW -->
+    <section id="view-checkin" class="view" aria-labelledby="checkin-heading">
+      <div class="view-header">
+        <div>
+          <h1 id="checkin-heading">Daily Check-In</h1>
+          <p class="view-subtitle">One calm snapshot a day builds an honest record of your rebuild.</p>
+        </div>
+        <div class="streak-badge" aria-live="polite">
+          <span class="streak-label">Current Streak</span>
+          <strong id="checkin-streak-value">0 days</strong>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <form id="checkin-form" class="card form-card" novalidate>
+          <h2>Log Check-In</h2>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="ci-date">Date</label>
+              <input type="date" id="ci-date" required>
+            </div>
+            <div class="field">
+              <label for="ci-weight">Weight (lb)</label>
+              <input type="number" id="ci-weight" step="0.1" min="50" max="700" placeholder="e.g. 283.2" required>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="ci-sleep-hours">Sleep Duration (hours)</label>
+              <input type="number" id="ci-sleep-hours" step="0.25" min="0" max="24" placeholder="e.g. 7.5" required>
+            </div>
+            <div class="field">
+              <label for="ci-sleep-quality">Sleep Quality: <strong id="ci-sleep-quality-val">7</strong> / 10</label>
+              <input type="range" id="ci-sleep-quality" min="1" max="10" step="1" value="7">
+              <div class="range-hints"><span>1 Restless</span><span>10 Deep</span></div>
+            </div>
+          </div>
+
+          <div class="slider-stack">
+            <div class="field">
+              <label for="ci-energy">Energy: <strong id="ci-energy-val">7</strong> / 10</label>
+              <input type="range" id="ci-energy" min="1" max="10" step="1" value="7">
+              <div class="range-hints"><span>1 Depleted</span><span>10 Strong</span></div>
+            </div>
+            <div class="field">
+              <label for="ci-pain">Pain / Stiffness: <strong id="ci-pain-val">3</strong> / 10</label>
+              <input type="range" id="ci-pain" min="1" max="10" step="1" value="3">
+              <div class="range-hints"><span>1 Minimal</span><span>10 Severe</span></div>
+            </div>
+            <div class="field">
+              <label for="ci-mood">Mood: <strong id="ci-mood-val">7</strong> / 10</label>
+              <input type="range" id="ci-mood" min="1" max="10" step="1" value="7">
+              <div class="range-hints"><span>1 Low</span><span>10 Calm &amp; Bright</span></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ci-notes">Notes (optional)</label>
+            <textarea id="ci-notes" rows="3" placeholder="Walk length, meals, travel, stress, or anything worth remembering..."></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-full">Save Check-In Locally</button>
+          </div>
+        </form>
+
+        <div class="card list-card">
+          <div class="card-header-row">
+            <h2>Recent Check-Ins</h2>
+            <span class="pill-count" id="checkin-total-pill">0 entries</span>
+          </div>
+          <div id="checkin-list" class="entry-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ROUTINE BUILDER VIEW -->
+    <section id="view-routine" class="view" aria-labelledby="routine-heading">
+      <div class="view-header">
+        <div>
+          <h1 id="routine-heading">Routine Builder</h1>
+          <p class="view-subtitle">Track your own Morning, Afternoon, and Night habits. All items and amounts are strictly user-entered.</p>
+        </div>
+        <div class="routine-date-wrap">
+          <label for="routine-date">Check-off Date</label>
+          <input type="date" id="routine-date">
+        </div>
+      </div>
+
+      <div class="adherence-bar-card">
+        <div class="adherence-meta">
+          <span id="routine-progress-label">Today&rsquo;s Progress</span>
+          <strong id="routine-progress-pct">0%</strong>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="routine-progress-bar">
+          <div class="progress-fill" id="routine-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <form id="routine-form" class="card form-card inline-form">
+        <h2>Add Personal Routine Item</h2>
+        <div class="routine-form-grid">
+          <div class="field">
+            <label for="rt-cluster">Cluster</label>
+            <select id="rt-cluster">
+              <option value="Morning">Morning</option>
+              <option value="Afternoon">Afternoon</option>
+              <option value="Night">Night</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rt-name">Item Name</label>
+            <input type="text" id="rt-name" placeholder="e.g. Sunlight Walk or Hydration" required>
+          </div>
+          <div class="field">
+            <label for="rt-dose">Dose / Amount (your label)</label>
+            <input type="text" id="rt-dose" placeholder="e.g. 20 min, 16 oz, or own note" required>
+          </div>
+          <div class="field">
+            <label for="rt-time">Time</label>
+            <input type="time" id="rt-time" value="07:30" required>
+          </div>
+          <div class="field field-submit">
+            <button type="submit" class="btn btn-primary">Add Item</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="cluster-grid" id="routine-clusters"></div>
+    </section>
+
+    <!-- 4. SYMPTOM LOG VIEW -->
+    <section id="view-symptoms" class="view" aria-labelledby="symptoms-heading">
+      <div class="view-header">
+        <div>
+          <h1 id="symptoms-heading">Symptom Log</h1>
+          <p class="view-subtitle">Capture what you felt, how intense it was, and when it started and stopped for clearer doctor visits.</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <form id="symptom-form" class="card form-card" novalidate>
+          <h2>Log a Symptom</h2>
+
+          <div class="field">
+            <label for="sym-name">Symptom</label>
+            <input type="text" id="sym-name" placeholder="e.g. Knee stiffness, afternoon fatigue, headache" required>
+          </div>
+
+          <div class="field">
+            <label for="sym-severity">Severity: <strong id="sym-severity-val">4</strong> / 10</label>
+            <input type="range" id="sym-severity" min="1" max="10" step="1" value="4">
+            <div class="range-hints"><span>1 Mild</span><span>5 Moderate</span><span>10 Severe</span></div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="sym-start">Start Date</label>
+              <input type="date" id="sym-start" required>
+            </div>
+            <div class="field">
+              <label for="sym-end">End Date (leave blank if ongoing)</label>
+              <input type="date" id="sym-end">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sym-notes">Notes / Context</label>
+            <textarea id="sym-notes" rows="3" placeholder="Triggers, duration, what helped, questions for your physician..."></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-full">Save Symptom Entry</button>
+          </div>
+        </form>
+
+        <div class="card list-card">
+          <div class="card-header-row">
+            <h2>Logged Symptoms</h2>
+            <span class="pill-count" id="symptom-total-pill">0 entries</span>
+          </div>
+          <div id="symptom-list" class="entry-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. LABS VIEW -->
+    <section id="view-labs" class="view" aria-labelledby="labs-heading">
+      <div class="view-header">
+        <div>
+          <h1 id="labs-heading">Labs</h1>
+          <p class="view-subtitle">Manually record lab numbers from your portal to see your personal trend over time. Always interpret labs with your clinician.</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <form id="lab-form" class="card form-card" novalidate>
+          <h2>Add Lab Result</h2>
+
+          <div class="field">
+            <label for="lab-name">Marker Name</label>
+            <input type="text" id="lab-name" list="lab-name-suggestions" placeholder="e.g. HbA1c, Fasting Glucose, Triglycerides" required>
+            <datalist id="lab-name-suggestions">
+              <option value="HbA1c"></option>
+              <option value="Fasting Glucose"></option>
+              <option value="Triglycerides"></option>
+              <option value="HDL Cholesterol"></option>
+              <option value="LDL Cholesterol"></option>
+              <option value="hs-CRP"></option>
+              <option value="Vitamin D"></option>
+              <option value="Resting Heart Rate"></option>
+            </datalist>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="lab-value">Value</label>
+              <input type="number" id="lab-value" step="any" placeholder="e.g. 5.6" required>
+            </div>
+            <div class="field">
+              <label for="lab-unit">Unit</label>
+              <input type="text" id="lab-unit" placeholder="e.g. %, mg/dL, ng/mL" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="lab-date">Date</label>
+            <input type="date" id="lab-date" required>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-full">Save Lab Entry</button>
+          </div>
+        </form>
+
+        <div class="card chart-card">
+          <div class="card-header-row">
+            <h2>Lab Trend</h2>
+            <div class="inline-select">
+              <label for="lab-chart-select" class="sr-only">Select lab marker</label>
+              <select id="lab-chart-select"></select>
+            </div>
+          </div>
+          <div id="lab-trend-chart" class="chart-canvas" role="img" aria-label="Selected lab trend chart"></div>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="card-header-row">
+          <h2>All Lab Entries</h2>
+          <span class="pill-count" id="lab-total-pill">0 entries</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Marker</th>
+                <th>Value</th>
+                <th>Unit</th>
+                <th class="col-action">Action</th>
+              </tr>
+            </thead>
+            <tbody id="lab-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CHARTS VIEW -->
+    <section id="view-charts" class="view" aria-labelledby="charts-heading">
+      <div class="view-header">
+        <div>
+          <h1 id="charts-heading">Charts &amp; Progress</h1>
+          <p class="view-subtitle">See how steady habits connect across weight, sleep, energy, and daily routine adherence.</p>
+        </div>
+        <div class="range-pills" role="group" aria-label="Weight chart time range">
+          <button type="button" class="range-btn" data-range="30">30 Days</button>
+          <button type="button" class="range-btn" data-range="90">90 Days</button>
+          <button type="button" class="range-btn active" data-range="all">Full Arc</button>
+        </div>
+      </div>
+
+      <div class="charts-stack">
+        <div class="card chart-card">
+          <div class="card-header-row">
+            <div>
+              <h2>Weight Trend</h2>
+              <p class="chart-caption" id="weight-chart-caption">Tracking daily weigh-ins over time</p>
+            </div>
+            <span class="pill-count" id="weight-chart-badge">&mdash;</span>
+          </div>
+          <div id="chart-weight" class="chart-canvas" role="img" aria-label="Weight trend line chart"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card chart-card">
+            <div class="card-header-row">
+              <div>
+                <h2>Sleep vs. Energy (Last 30 Check-Ins)</h2>
+                <p class="chart-caption">Sleep hours (teal) alongside daily energy 1&ndash;10 (amber)</p>
+              </div>
+            </div>
+            <div id="chart-sleep-energy" class="chart-canvas" role="img" aria-label="Sleep hours versus energy chart"></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header-row">
+              <div>
+                <h2>Routine Adherence % (Last 14 Days)</h2>
+                <p class="chart-caption" id="adherence-chart-caption">Daily percentage of personal routine items checked off</p>
+              </div>
+              <span class="pill-count" id="adherence-avg-badge">&mdash;</span>
+            </div>
+            <div id="chart-adherence" class="chart-canvas" role="img" aria-label="Daily routine adherence bar chart"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. DOCTOR EXPORT VIEW (CLEAN 1-PAGE PRINT/PDF) -->
+    <section id="view-export" class="view" aria-labelledby="export-heading">
+      <div class="view-header no-print">
+        <div>
+          <h1 id="export-heading">Doctor Export</h1>
+          <p class="view-subtitle">A clean, single-page 30-day summary formatted for printing or saving as PDF for your clinician.</p>
+        </div>
+        <div class="export-actions">
+          <button type="button" id="print-pdf-btn" class="btn btn-primary">Print / Save as PDF</button>
+          <button type="button" id="download-json-btn" class="btn btn-outline">Export JSON Backup</button>
+          <button type="button" id="clear-local-btn" class="btn btn-danger-outline">Clear Personal Log</button>
+        </div>
+      </div>
+
+      <article id="doctor-sheet" class="doctor-sheet" aria-label="1-Page Doctor Summary">
+        <header class="doc-header">
+          <div>
+            <div class="doc-brand">N1 &mdash; Personal Self-Tracking Summary (Last 30 Days)</div>
+            <p class="doc-sub" id="doc-period">Window: &mdash;</p>
+          </div>
+          <div class="doc-meta">
+            <div><strong>Prepared:</strong> <span id="doc-generated-date">&mdash;</span></div>
+            <div><strong>Source:</strong> Patient-recorded local log (N1 / Aergia Studio)</div>
+          </div>
+        </header>
+
+        <div class="doc-disclaimer">
+          <strong>Important Notice:</strong> Self-tracked educational log prepared by the patient for clinical discussion only. Contains no medical advice, dosing recommendations, or diagnoses.
+        </div>
+
+        <section class="doc-section">
+          <h2>1. 30-Day Check-In Overview</h2>
+          <div class="doc-kpi-row" id="doc-kpis"></div>
+          <div id="doc-weight-spark" class="doc-spark" role="img" aria-label="30-day weight summary chart"></div>
+        </section>
+
+        <div class="doc-two-col">
+          <section class="doc-section">
+            <h2>2. Active User-Entered Routine (<span id="doc-adherence-pct">&mdash;</span> 14d Adherence)</h2>
+            <div id="doc-routine-summary"></div>
+          </section>
+
+          <section class="doc-section">
+            <h2>3. Recent Lab Entries (Manual)</h2>
+            <div class="table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr><th>Date</th><th>Marker</th><th>Result</th></tr>
+                </thead>
+                <tbody id="doc-labs-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="doc-section">
+          <h2>4. Symptoms Logged (Last 30 Days)</h2>
+          <div class="table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr><th>Start</th><th>End</th><th>Symptom</th><th>Severity</th><th>Notes</th></tr>
+              </thead>
+              <tbody id="doc-symptoms-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section">
+          <h2>5. Recent Check-In Notes</h2>
+          <ul id="doc-notes-list" class="doc-notes-list"></ul>
+        </section>
+
+        <footer class="doc-footer">
+          Educational &amp; personal tracking only &mdash; not medical advice. Talk to your doctor before making health changes. &middot; I am Daniel / Aergia Studio
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav no-print" aria-label="Mobile navigation">
+    <button type="button" class="mnav-btn active" data-nav="landing">Home</button>
+    <button type="button" class="mnav-btn" data-nav="checkin">Check-In</button>
+    <button type="button" class="mnav-btn" data-nav="routine">Routine</button>
+    <button type="button" class="mnav-btn" data-nav="symptoms">Symptoms</button>
+    <button type="button" class="mnav-btn" data-nav="labs">Labs</button>
+    <button type="button" class="mnav-btn" data-nav="charts">Charts</button>
+    <button type="button" class="mnav-btn" data-nav="export">Doctor</button>
+  </nav>
+
+  <!-- Persistent Safety Disclaimer Footer (Every Screen) -->
+  <footer class="app-footer no-print" role="contentinfo">
+    <div class="footer-inner">
+      <p class="footer-disclaimer">
+        <strong>Disclaimer:</strong> N1 is for personal education and self-tracking only&mdash;not medical advice, diagnosis, or dosing guidance. No compound sales or sourcing. Always talk to your doctor before making health changes.
+      </p>
+      <p class="footer-privacy">
+        <strong>Privacy:</strong> Your data stays local on this device; export happens only when you choose it. &middot; <strong>I am Daniel / Aergia Studio</strong>
+      </p>
+    </div>
+  </footer>
+
+  <script src="demo-data.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
