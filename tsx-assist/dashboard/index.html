@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TSX Assist — Local-First Advisory Driver Assistance</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='800' fill='%2314b8a6'%3ETSX%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Persistent Safety Boundary Banner -->
+  <div class="safety-banner" role="region" aria-label="Safety boundary">
+    <div class="safety-banner-inner">
+      <span class="safety-pill">WARNINGS ONLY — NO VEHICLE CONTROL</span>
+      <span class="safety-text">
+        Advisory vision overlay only. Never steers, brakes, or controls throttle. Never operate this screen while driving.
+      </span>
+    </div>
+  </div>
+
+  <!-- Header & Navigation -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TSX</div>
+        <div>
+          <h1 class="brand-title">TSX Assist</h1>
+          <p class="brand-sub">Offline Driver-Assist Telemetry &amp; Pre-Drive Check-In · ForgeHacks</p>
+        </div>
+      </div>
+      <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections">
+        <button class="nav-btn active" role="tab" aria-selected="true" data-tab="live">Live Detector</button>
+        <button class="nav-btn" role="tab" aria-selected="false" data-tab="events">Warnings &amp; False Alarms</button>
+        <button class="nav-btn" role="tab" aria-selected="false" data-tab="fatigue">Fatigue Check-In</button>
+        <button class="nav-btn" role="tab" aria-selected="false" data-tab="safety">Safety &amp; Baseline</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- TAB 1: LIVE DETECTOR (100% WIRED TO REAL DETECTOR OUTPUT) -->
+    <section id="tab-live" class="tab-panel active" role="tabpanel">
+      <div class="card">
+        <div class="clip-toolbar">
+          <div class="clip-select-group">
+            <label for="clip-select">Clip:</label>
+            <select id="clip-select" class="clip-select" aria-label="Select video clip"></select>
+            <span id="footage-badge" class="badge badge-simulated">Loading...</span>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btn-rerun" class="btn btn-primary" type="button">Re-Run Detector on Clip</button>
+            <button id="btn-jump-warn" class="btn" type="button">Jump to Next Warning</button>
+          </div>
+        </div>
+        <div id="run-status" class="status-toast" aria-live="polite"></div>
+      </div>
+
+      <!-- Synchronized Video + Real-Time HUD -->
+      <div class="cockpit-grid">
+        <div class="video-panel">
+          <div class="video-header">
+            <strong id="video-title">Detector Output Playback</strong>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+              <label class="toggle-label">
+                <input id="toggle-overlay" type="checkbox" checked />
+                Annotated Overlay
+              </label>
+              <label class="toggle-label">
+                <input id="toggle-chime" type="checkbox" />
+                Warning Chime
+              </label>
+            </div>
+          </div>
+          <div class="video-stage">
+            <video id="trip-video" controls preload="metadata" playsinline></video>
+          </div>
+          <div class="video-controls-bar">
+            <span id="frame-cursor-meta">t = 0.00s · Frame 0 / 0</span>
+            <span id="clip-runtime-meta">Detector FPS: --</span>
+          </div>
+        </div>
+
+        <div class="hud-panel" aria-live="polite">
+          <div id="hud-warning-box" class="hud-warning-box">
+            <div id="hud-warning-kicker" class="hud-warning-kicker">STATUS: ALL CLEAR</div>
+            <div id="hud-warning-msg" class="hud-warning-msg">Waiting for real detector telemetry...</div>
+          </div>
+
+          <div class="hud-card">
+            <div class="hud-card-label">Lane Keeping State (Real CV Output)</div>
+            <div class="hud-big-row">
+              <span id="hud-lane-state" class="hud-big-val">--</span>
+              <span id="hud-lane-conf" class="hud-meta">Confidence: --</span>
+            </div>
+            <div class="offset-gauge-wrap">
+              <div class="offset-track">
+                <div class="offset-center-tick"></div>
+                <div id="hud-offset-marker" class="offset-marker"></div>
+              </div>
+              <div class="offset-labels">
+                <span>-1.0 Left</span>
+                <span id="hud-lane-offset">Offset: 0.00</span>
+                <span>+1.0 Right</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-card">
+            <div class="hud-card-label">Lead Vehicle Distance &amp; Closing Rate</div>
+            <div class="hud-big-row">
+              <span id="hud-lead-dist" class="hud-big-val">--</span>
+              <span id="hud-brake-pill" class="badge badge-neutral">No Brake Cue</span>
+            </div>
+            <div class="hud-big-row" style="margin-top:6px;">
+              <span id="hud-closing" class="hud-meta">Closing: --</span>
+              <span id="hud-ttc" class="hud-meta">TTC: --</span>
+            </div>
+          </div>
+
+          <div class="hud-card">
+            <div class="hud-card-label">Road Visibility &amp; Glare Diagnostics</div>
+            <div class="hud-big-row">
+              <span id="hud-glare" class="hud-meta">Glare Ratio: --</span>
+              <span id="hud-safety-mode" class="badge badge-ok">WARNINGS ONLY</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip (Computed from real detector summary.json) -->
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <div class="kpi-label">Processed Frames</div>
+          <div id="kpi-frames" class="kpi-val">--</div>
+          <div id="kpi-duration" class="kpi-note">Clip duration</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Closest Lead Gap</div>
+          <div id="kpi-min-dist" class="kpi-val">--</div>
+          <div id="kpi-lead-pct" class="kpi-note">Lead detected %</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Max Lateral Offset</div>
+          <div id="kpi-max-offset" class="kpi-val">--</div>
+          <div class="kpi-note">Departure threshold ≥ 0.54</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Warning Episodes</div>
+          <div id="kpi-episodes" class="kpi-val">--</div>
+          <div id="kpi-fa-count" class="kpi-note">Auto-flagged / false alarms</div>
+        </div>
+      </div>
+
+      <!-- Interactive Telemetry SVG Timeline -->
+      <div class="card">
+        <h2 class="card-title">Detector Telemetry Timeline</h2>
+        <p class="card-sub">
+          Plotted directly from <code>outputs/&lt;clip&gt;_frames.jsonl</code>. Click anywhere along the timeline to seek the video and inspect exact detector output.
+        </p>
+        <div id="telemetry-timeline" class="svg-chart-wrap"></div>
+      </div>
+
+      <!-- Trip Log Export -->
+      <div class="card">
+        <h2 class="card-title">Trip Log &amp; False-Alarm Exports</h2>
+        <p class="card-sub">
+          All exports are generated directly from the local detector logs (zero cloud sync).
+        </p>
+        <div class="export-bar">
+          <a id="export-json" class="btn btn-primary" href="#" download>Export Full Trip JSON</a>
+          <a id="export-csv" class="btn" href="#" download>Export Frame Telemetry CSV</a>
+          <a id="export-fa-jsonl" class="btn" href="#" download>Export False-Alarm Log (JSONL)</a>
+          <a id="export-fa-csv" class="btn" href="#" download>Export False-Alarm CSV</a>
+          <button id="btn-print-trip" class="btn btn-secondary" type="button">Print Trip Summary</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WARNING EPISODES & FALSE-ALARM REVIEW LOG -->
+    <section id="tab-events" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <h2 class="card-title">Warning Episodes &amp; False-Alarm Review Log</h2>
+        <p class="card-sub">
+          Every warning episode emitted by the vision engine is logged here. Transient spikes (&lt;0.55s), glare frames, and marginal confidence hits are auto-flagged so you can review and tag false alarms (persisted locally to <code>outputs/&lt;clip&gt;_false_alarms.jsonl</code>).
+        </p>
+        <div class="kpi-grid" id="fa-kpi-grid">
+          <div class="kpi-tile">
+            <div class="kpi-label">Total Episodes</div>
+            <div id="fa-total" class="kpi-val">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Confirmed Real</div>
+            <div id="fa-confirmed" class="kpi-val">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Tagged False Alarms</div>
+            <div id="fa-false" class="kpi-val">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Auto-Flagged Candidates</div>
+            <div id="fa-auto" class="kpi-val">0</div>
+          </div>
+        </div>
+        <div id="fa-save-toast" class="status-toast" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Warning &amp; Severity</th>
+                <th>Peak Reading</th>
+                <th>Auto-Flag</th>
+                <th>Review Status &amp; False-Alarm Tag</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody">
+              <tr><td colspan="5">Loading warning episodes...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PRE-DRIVE FATIGUE CHECK-IN (N1 PATTERN, LOCAL-FIRST, NO MEDICAL ADVICE) -->
+    <section id="tab-fatigue" class="tab-panel" role="tabpanel">
+      <div class="n1-disclaimer" role="note">
+        <strong>Personal Self-Reflection Only — No Medical Advice:</strong>
+        This pre-drive fatigue check-in follows the local-first N1 pattern. It is strictly for personal habit awareness before you put the car in Drive. It does <strong>not</strong> provide medical advice, clinical diagnosis, sleep-disorder screening, or a fitness-to-drive guarantee. You are always responsible for deciding whether you are rested enough to drive.
+      </div>
+
+      <div class="fatigue-grid">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 class="card-title" style="margin:0;">Pre-Drive Fatigue Check-In</h2>
+            <span id="fatigue-streak-badge" class="badge badge-ok">0-day streak</span>
+          </div>
+          <p class="card-sub">Complete while parked before starting your commute. Saved 100% locally in your browser.</p>
+
+          <form id="fatigue-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="f-sleep-hours">Hours Slept Last Night</label>
+                <input id="f-sleep-hours" type="number" min="0" max="16" step="0.5" value="7.5" required />
+                <span class="field-hint">Example: 6.5 or 7.5 hours</span>
+              </div>
+              <div class="field">
+                <label for="f-sleep-quality">Sleep Quality (1–10)</label>
+                <input id="f-sleep-quality" type="number" min="1" max="10" step="1" value="8" required />
+                <span class="field-hint">1 = rough night, 10 = deeply rested</span>
+              </div>
+              <div class="field">
+                <label for="f-alertness">Current Alertness (1–10)</label>
+                <input id="f-alertness" type="number" min="1" max="10" step="1" value="8" required />
+                <span class="field-hint">1 = very drowsy, 10 = sharp &amp; focused</span>
+              </div>
+              <div class="field">
+                <label for="f-eye-fatigue">Eye / Neck Fatigue (1–10)</label>
+                <input id="f-eye-fatigue" type="number" min="1" max="10" step="1" value="3" required />
+                <span class="field-hint">1 = fresh, 10 = heavy eyelids / stiff</span>
+              </div>
+              <div class="field">
+                <label for="f-drive-mins">Planned Drive (minutes)</label>
+                <input id="f-drive-mins" type="number" min="5" max="600" step="5" value="35" required />
+                <span class="field-hint">e.g. 35 min Hampton–Gloucester commute</span>
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:14px;">
+              <label for="f-note">Personal Pre-Drive Note (optional)</label>
+              <input id="f-note" type="text" maxlength="200" placeholder="e.g. Early shift, phone mounted on dash, Coleman Bridge traffic" />
+            </div>
+
+            <div>
+              <strong style="font-size:0.95rem;">Pre-Drive Safety Habits (User-Entered Checklist)</strong>
+              <div id="fatigue-routine-list" class="routine-list"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+                <input id="f-new-habit" type="text" maxlength="80" placeholder="Add your own pre-drive habit..." style="flex:1 1 200px;" />
+                <button id="btn-add-habit" class="btn" type="button">Add Habit</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary" type="submit">Save Pre-Drive Check-In Locally</button>
+              <button id="btn-export-fatigue" class="btn" type="button">Export Check-In JSON</button>
+              <button id="btn-seed-fatigue" class="btn" type="button">Load Sample History</button>
+              <button id="btn-clear-fatigue" class="btn" type="button">Clear Local Log</button>
+            </div>
+            <div id="fatigue-toast" class="status-toast" aria-live="polite"></div>
+          </form>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2 class="card-title">Transparent Self-Check Summary</h2>
+            <div id="fatigue-readiness-box" class="readiness-box level-ready">
+              <strong id="fatigue-readiness-title">Ready for Pre-Drive Review</strong>
+              <p id="fatigue-readiness-detail" style="margin:6px 0 0;font-size:0.94rem;">
+                Adjust your self-check inputs or save a check-in to see a plain-language summary of what you logged.
+              </p>
+            </div>
+
+            <h3 style="margin:14px 0 8px;font-size:1rem;">14-Day Sleep vs. Alertness Trend (Local)</h3>
+            <div id="fatigue-chart-wrap" class="svg-chart-wrap"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Saved Local Check-Ins</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Sleep</th>
+                    <th>Alertness</th>
+                    <th>Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="fatigue-history-tbody">
+                  <tr><td colspan="4">No check-ins saved yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SAFETY BOUNDARY, THRESHOLDS & HONEST DISCLOSURE -->
+    <section id="tab-safety" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <h2 class="card-title">Hard Safety Boundary — Warnings Only</h2>
+        <p>
+          TSX Assist is built for older vehicles (such as a 2006–2014 Acura TSX) that never received factory driver-assistance warnings.
+          It operates strictly as a <strong>passive, read-only advisory overlay</strong>:
+        </p>
+        <ul>
+          <li><strong>Zero vehicle control:</strong> No CAN-bus writes, no OBD-II actuator commands, no steering, no braking, and no throttle control anywhere in the codebase.</li>
+          <li><strong>Phone safety:</strong> Mount the phone and start recording <em>before</em> putting the car in Drive. Never touch or view this dashboard while driving.</li>
+          <li><strong>No medical advice:</strong> The N1-style pre-drive fatigue check-in is strictly local personal self-tracking.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Honest Hackathon Baseline Disclosure (Dec 17 vs. Dec 20–27)</h2>
+        <p>
+          <strong>Pre-existing baseline (Dec 17, frozen &amp; disclosed):</strong> Dashboard mockup, architecture map, offline lane-detection starter, and synthetic-video test passed (uncommitted on Daniel's laptop pending review; not present in the cloud repo clone prior to Dec 20).
+        </p>
+        <p>
+          <strong>Scored build window work (Dec 20–27):</strong> End-to-end lane + lead-car CV detector with pinhole distance/TTC and brake-light cue, debounced warning thresholds, persistent false-alarm logging &amp; review workflow, live local dashboard wired 100% to real detector JSONL/JSON output with synced H.264 playback and CSV/JSON trip exports, N1-pattern local-first fatigue check-in, automated safety-boundary tests, judge README, and demo script.
+        </p>
+        <p>
+          <strong>Footage status:</strong> Built and verified against a deterministic synthetic highway baseline clip and a clearly-labeled simulated Hampton–Gloucester commute sample clip; ready to run directly on Daniel's real mounted-phone commute recording once dropped into <code>tsx-assist/clips/</code>.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Active Detector Thresholds (Loaded From Trip Summary)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Active Value</th>
+              </tr>
+            </thead>
+            <tbody id="thresholds-tbody">
+              <tr><td colspan="2">Load a processed clip to inspect thresholds.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <strong>TSX Assist</strong> · Local-First Warnings-Only Driver Assistance · Zero Vehicle Control · Zero Medical Advice · Runs 100% on <code>127.0.0.1</code>
+  </footer>
+
+  <script src="charts.js"></script>
+  <script src="fatigue.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
