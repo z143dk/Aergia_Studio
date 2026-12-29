@@ -80,7 +80,10 @@ jobs:
             -scheme WayfarerTongueProbe \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
 
       - name: Build Unsigned Device App (iphoneos arm64, $0 Free-Sideload)
         working-directory: wayfarer-tongue/ios
