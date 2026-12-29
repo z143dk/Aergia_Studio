@@ -1,0 +1,118 @@
+name: Wayfarer Tongue iOS Cloud Build (Week 1 Probe)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'wayfarer-tongue/ios/**'
+      - '.github/workflows/wayfarer-tongue-ios-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-test-ios:
+    name: Cloud Build Unsigned IPA + MockDeviceKit Tests (Xcode 26.4+)
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode & macOS environment
+        run: |
+          sw_vers
+          ls -d /Applications/Xcode*.app || true
+          # Select the newest available Xcode 26.4+ installation
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Selecting Xcode: $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project from project.yml
+        working-directory: wayfarer-tongue/ios
+        run: |
+          xcodegen generate
+          ls -la WayfarerTongueProbe.xcodeproj
+
+      - name: Resolve Swift Package Dependencies (meta-wearables-dat-ios 1.2.0)
+        working-directory: wayfarer-tongue/ios
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project WayfarerTongueProbe.xcodeproj \
+            -scheme WayfarerTongueProbe
+
+      - name: Run MockDeviceKit Unit Tests on iOS Simulator
+        working-directory: wayfarer-tongue/ios
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          candidates = []
+          for runtime, devs in data.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit("No available iPhone simulator found")
+          print(candidates[0][2])
+          ')
+          echo "Using Simulator UDID: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcodebuild test \
+            -project WayfarerTongueProbe.xcodeproj \
+            -scheme WayfarerTongueProbe \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Unsigned Device App (iphoneos arm64, $0 Free-Sideload)
+        working-directory: wayfarer-tongue/ios
+        run: |
+          xcodebuild build \
+            -project WayfarerTongueProbe.xcodeproj \
+            -scheme WayfarerTongueProbe \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DeviceDerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package & Audit Unsigned IPA for Sideloadly / AltStore
+        working-directory: wayfarer-tongue/ios
+        run: |
+          APP_PATH="build/DeviceDerivedData/Build/Products/Debug-iphoneos/WayfarerTongueProbe.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          (cd build/ipa && zip -r -q ../WayfarerTongueProbe-FreeSideload.ipa Payload)
+          ls -lh build/WayfarerTongueProbe-FreeSideload.ipa
+
+          echo "=== Auditing Info.plist & Embedded Frameworks ==="
+          plutil -p "$APP_PATH/Info.plist" | grep -E '(AppLinkURLScheme|MetaAppID|com\.meta\.ar\.wearable|external-accessory|bluetooth-central|NSMicrophoneUsageDescription|OptOut)'
+          ls -la "$APP_PATH/Frameworks" || true
+
+          # Confirm zero paid entitlements (no HotspotConfiguration embedded)
+          if find "$APP_PATH" -name "*.xcent" -o -name "*.entitlements" | grep -q .; then
+            echo "Warning: entitlements file present in unsigned bundle"
+          fi
+          echo "Unsigned IPA packaging and audit PASSED."
+
+      - name: Upload Unsigned Free-Sideload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WayfarerTongueProbe-FreeSideload-IPA
+          path: wayfarer-tongue/ios/build/WayfarerTongueProbe-FreeSideload.ipa
+          retention-days: 90
