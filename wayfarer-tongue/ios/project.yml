@@ -61,12 +61,16 @@ targets:
       - target: WayfarerTongueProbe
       - package: MetaWearablesDAT
         product: MWDATCore
+        embed: false
       - package: MetaWearablesDAT
         product: MWDATCamera
+        embed: false
       - package: MetaWearablesDAT
         product: MWDATSpeech
+        embed: false
       - package: MetaWearablesDAT
         product: MWDATMockDevice
+        embed: false
 
 schemes:
   WayfarerTongueProbe:

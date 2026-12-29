@@ -42,11 +42,11 @@
 	<dict>
 		<key>AppLinkURLScheme</key>
 		<string>wayfarertongue://</string>
-		<!-- Left unexpanded in Developer Mode so DAT skips production attestation -->
+		<!-- Developer Mode defaults matching Meta DAT 1.2.0 BirdSpotter sample -->
 		<key>MetaAppID</key>
-		<string>$(META_APP_ID)</string>
+		<string>0</string>
 		<key>ClientToken</key>
-		<string>$(CLIENT_TOKEN)</string>
+		<string>0</string>
 		<key>TeamID</key>
 		<string>$(DEVELOPMENT_TEAM)</string>
 		<key>Analytics</key>
@@ -72,6 +72,8 @@
 	<string>Wayfarer Tongue connects to your Ray-Ban Meta Blayzer Optics glasses over Bluetooth to verify the DAT session and stream microphone audio.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Wayfarer Tongue connects to your Meta AI glasses over Bluetooth.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Wayfarer Tongue uses glasses camera streaming for DAT in-stream PCM audio and sign-reading mode (capture LED always on).</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Wayfarer Tongue captures microphone audio from your Meta glasses (HFP / DAT in-stream PCM) to measure live streaming latency. Audio stays in RAM only and is wiped on stop.</string>
 	<key>NSLocalNetworkUsageDescription</key>
