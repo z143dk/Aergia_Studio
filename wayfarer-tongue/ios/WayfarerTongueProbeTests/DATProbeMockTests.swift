@@ -62,6 +62,7 @@ final class DATProbeMockTests: XCTestCase {
     // Verify experimental Camera + 16 kHz PCM audio stream attaches without throwing.
     await vm.startDATInStreamAudio()
     XCTAssertNil(vm.datAudioTelemetry.lastError)
+    vm.stopDATInStreamAudio()
 
     // Verify experimental MWDATSpeech attaches and receives simulated Spanish transcription.
     await vm.startDATSpeech()
@@ -74,7 +75,7 @@ final class DATProbeMockTests: XCTestCase {
     XCTAssertTrue(gotSpanish, "Expected simulated Spanish transcription to flow through MWDATSpeech")
 
     let report = vm.generateStatusMarkdown()
-    XCTAssertTrue(report.contains("DAT Session Connects: YES"))
+    XCTAssertTrue(report.contains("**DAT Session Connects:** YES"))
     XCTAssertTrue(report.contains("MockDeviceKit (.rayBanMetaOptics simulation"))
     XCTAssertTrue(report.contains("estación de tren"))
 

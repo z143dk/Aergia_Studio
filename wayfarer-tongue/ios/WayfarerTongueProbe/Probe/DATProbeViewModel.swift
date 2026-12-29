@@ -246,12 +246,8 @@ final class DATProbeViewModel {
     do {
       try await wearables.startRegistration()
       log("startRegistration() dispatched to Meta AI app")
-    } catch let error as RegistrationError {
-      let msg = "RegistrationError: \(error.description)"
-      log(msg)
-      recordBlocker(msg)
     } catch {
-      let msg = "Registration failed: \(error.localizedDescription)"
+      let msg = "RegistrationError: \(error.description)"
       log(msg)
       recordBlocker(msg)
     }
@@ -658,7 +654,7 @@ final class DATProbeViewModel {
   func stopDATSpeech() {
     speechTokenBag.clear()
     speechCapability?.stop()
-    deviceSession?.removeSpeech()
+    try? deviceSession?.removeSpeech()
     speechCapability = nil
     datSpeechTelemetry.speechState = "stopped"
     log("Stopped & removed MWDATSpeech")

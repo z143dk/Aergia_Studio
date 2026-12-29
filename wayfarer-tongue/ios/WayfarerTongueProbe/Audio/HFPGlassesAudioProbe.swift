@@ -70,12 +70,12 @@ final class HFPGlassesAudioProbe: @unchecked Sendable {
     }
 
     let startNs = DispatchTime.now().uptimeNanoseconds
-    lock.lock()
-    internalState.startUptimeNs = startNs
-    internalState.lastBufferUptimeNs = 0
-    internalState.latency.reset()
-    internalState.telemetry = HFPAudioTelemetry()
-    lock.unlock()
+    lock.withLock {
+      internalState.startUptimeNs = startNs
+      internalState.lastBufferUptimeNs = 0
+      internalState.latency.reset()
+      internalState.telemetry = HFPAudioTelemetry()
+    }
 
     let session = AVAudioSession.sharedInstance()
     do {
@@ -158,10 +158,10 @@ final class HFPGlassesAudioProbe: @unchecked Sendable {
       }
     }
 
-    lock.lock()
-    internalState.engine = engine
-    internalState.isRunning = true
-    lock.unlock()
+    lock.withLock {
+      internalState.engine = engine
+      internalState.isRunning = true
+    }
 
     return updateTelemetry { t in
       t.isRunning = true
