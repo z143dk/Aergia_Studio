@@ -1,82 +1,83 @@
-Task: ForgeHacks TSX Assist — Dec 20 Launch Build (`tsx-assist/`)
-State: DONE
-Completed: 2026-12-20 12:18 PM ET (17:18 UTC)
-Build Commit Hash: `74fd98e` (`74fd98eeb65229f74b7119da293945fdea864cd1`)
-Repo Visibility: Kept PRIVATE (not made public; awaits Daniel's explicit approval)
+Task: Wayfarer Tongue — Week 1 Go/No-Go Probe (`wayfarer-tongue/`, first build in Aergia Companion / Aergia Studio)
+State: BLOCKED_ON_HARDWARE_AND_CI_RUNNER (iOS DAT 1.2.0 probe app + free macOS cloud build built and pushed; physical Blayzer Optics Gen 2 test and GitHub Actions macOS ARM64 runner acquisition pending)
+Updated: 2026-12-29 14:32 ET (19:32 UTC)
+Probe Build Commits: `9360b2c` (iOS probe + privacy doc + workflow), `044ab17` (switch CI pool to `xcode-27`)
+Spend Incurred: $0.00 (Apple Developer Program $99/yr NOT enrolled, NOT paid; zero paid APIs; public repo free CI)
 
 ---
 
-## 1. Critical Checks (Reported Plainly)
+## 1. Week 1 Go/No-Go Report (Direct Answers)
 
-1. **Does `tsx-assist/` (the Dec 17 scaffold) exist in this cloud clone / accessible workspace?**
-   - **NO.** Inspected `/home/antigravity/z143dk/Aergia_Studio`, all git branches (`main`, `origin/main`), git stashes, and `/home/antigravity` before starting. `tsx-assist/` did **not** exist in the cloud clone because it remained uncommitted on Daniel's local laptop (`C:\Users\z143d\Projects\Aergia_Studio\tsx-assist\`).
-   - We do **not** claim the Dec 17 scaffold was in the git repo. The exact Dec 17 baseline disclosure wording (`Dec 17 scaffold only: dashboard mockup, architecture map, offline lane-detection starter, synthetic-video test passed. Uncommitted pending Daniel's review. Submission states this plainly; scored work is Dec 20–27.`) is preserved in [`tsx-assist/README.md`](../tsx-assist/README.md) and the dashboard's **Safety & Baseline** tab. Never OneDrive.
+1. **Does the Meta Wearables DAT session connect on Daniel's Blayzer Optics (Gen 2)?**
+   - **NOT YET PROVEN ON PHYSICAL HARDWARE.** This cloud Linux environment has no physical iPhone 14 Pro Max or Blayzer Optics Gen 2 attached, and physical testing is gated by Meta's Dec 9, 2026 IDV verification requirement + sideloading onto Daniel's phone.
+   - **SDK / Hardware Compatibility Confirmed (Meta DAT `1.2.0`):** Ray-Ban Meta Blayzer Optics (Gen 2) is officially supported (`Ray-Ban Meta Optics`, `GlassesModel.rayBanMetaOptics` in `MWDATMockDevice`), requiring **Meta AI iOS app >= v302** and **glasses firmware >= v130**.
+   - Built the complete minimal Swift 6 / iOS 17.2+ Week 1 probe app ([`wayfarer-tongue/ios/`](../wayfarer-tongue/ios/)) wired to `meta-wearables-dat-ios` `v1.2.0` (`Wearables.configure()`, `startRegistration()`, `handleUrl(_:)`, `AutoDeviceSelector`, `DeviceSession`, `DeviceState`, and `MockDeviceKit` unit tests).
 
-2. **Is there any real Hampton–Gloucester commute footage in the repo?**
-   - **NO.** Scanned the repository for `.mp4`, `.mov`, `.avi`, `.mkv`, and `.webm` files; only Pantheon cinema assets existed.
-   - Built and verified Step 1 end-to-end against:
-     - `tsx-assist/samples/synthetic_highway_test.mp4` (16s calibration baseline clip), and
-     - `tsx-assist/samples/sample_hampton_gloucester_simulated.mp4` (24s **clearly-labeled simulated** US-17 / Coleman Bridge scenario — explicitly tagged `SIMULATED_SAMPLE_CLIP`, **NOT real dashcam footage**).
-   - Drop-in real-footage support is ready in `tsx-assist/clips/` (`python3 -m engine.detector clips/<file>.mp4 --source-label REAL_COMMUTE`) for when Daniel records safely (phone mounted and started before driving, never handled while moving).
+2. **Does microphone audio stream from the Blayzer to the iPhone app?**
+   - **NOT YET PROVEN ON PHYSICAL HARDWARE.**
+   - **Critical Architectural Finding from Meta's Official DAT Audio Docs (updated Oct 12, 2026):** Meta glasses expose **three** distinct microphone/speech paths with very different translation behavior; all three are implemented and instrumented side-by-side in `WayfarerTongueProbe` so Daniel's single 3-minute test settles which path to use for Speech Mode vs. Phrase-Back:
+     - **Path A — Bluetooth HFP (`AVAudioSession` `.allowBluetoothHFP` + `AVAudioEngine` tap, [`HFPGlassesAudioProbe.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Audio/HFPGlassesAudioProbe.swift)):**
+       - Works with **$0 Free Apple Personal Team** (no paid entitlements, no camera stream required). Enforces strict `.bluetoothHFP` input port verification (never silently falls back to iPhone mic).
+       - **MAJOR CAVEAT for Live Translation:** Meta documents that in HFP mode the glasses apply **wearer beamforming**, which *significantly reduces the volume of ambient sounds and other speakers* (expected hardware behavior, not a bug). HFP also forces mono 8/16 kHz voice quality on speaker output (disabling A2DP stereo). **Implication:** HFP is ideal for Daniel's own voice (Phrase-Back), but may severely attenuate a Spanish/Vietnamese/Mandarin conversation partner across the table — must be tested live on Blayzer.
+     - **Path B — DAT Camera In-Stream 16 kHz PCM (`MWDATCamera` `StreamConfiguration.audioCodec = .pcm(sampleRate: .rate16000, numberOfChannels: 1)` + `stream.audioFramePublisher`, experimental in DAT `1.0–1.2.0`):**
+       - Meta documents that in-stream audio is **NOT beamformed** down to the wearer's voice, preserving ambient/bystander speech at natural levels AND keeping **A2DP** high-fidelity speaker playback AND automatically turning the **white capture LED ON** (aligning directly with Wayfarer Tongue's privacy design).
+       - Configured to run over **Bluetooth Classic** (`UISupportedExternalAccessoryProtocols = com.meta.ar.wearable`, `UIBackgroundModes` includes `external-accessory`) with **zero paid Apple entitlements** so it installs via free Apple ID sideloading and keeps the iPhone on its own Wi-Fi/cellular internet (unlike DAT's Wi-Fi softAP mode, which requires paid `HotspotConfiguration` and kicks the iPhone off home Wi-Fi).
+       - Caveat: Experimental (dev/beta channels only; not yet permitted in Meta production release channels).
+     - **Path C — `MWDATSpeech` (`session.addSpeech()`, experimental in DAT `1.0–1.2.0`):**
+       - Optional on-device ASR probe (`Permission.microphone`) wired in [`DATProbeViewModel.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Probe/DATProbeViewModel.swift) to test if Blayzer exposes on-device transcription and measure latency.
 
----
+3. **Measured Latency**
+   - **Physical hardware latency: NOT YET MEASURED** (awaiting Daniel's on-device run on iPhone 14 Pro Max + Blayzer Optics Gen 2).
+   - **Instrumentation built into `WayfarerTongueProbe`** (exported in one tap via **Copy Markdown Report**):
+     - `registrationDurationMs` (Meta AI handoff round-trip)
+     - `sessionStartMs` (`DeviceSession.start()` -> `.started`)
+     - Path A (HFP): `routeSettleMs`, `firstBufferMs`, `meanCallbackIntervalMs`, `p95CallbackIntervalMs`, negotiated Hz, buffer frame count, live RMS dBFS
+     - Path B (DAT PCM): `streamStartMs`, `firstAudioFrameMs`, `meanAudioIntervalMs`, `p95AudioIntervalMs`, PCM & video frame counts, live RMS dBFS
+     - Path C (`MWDATSpeech`): `speechStartMs`, `firstResultMs`, locale, transcript
+   - **External community baseline (NOT Daniel's Blayzer; Meta DAT iOS Discussion #297 & Issue #376):** ~0.6 s camera stream start over Bluetooth Classic, ~111 ms median glasses-to-phone Wi-Fi frame latency, ~1.2–2.0 %/min glasses battery burn during continuous camera streaming.
 
-## 2. Build Order Delivered (Steps 1–5)
+4. **Blockers Audit (Verification Status, Developer Mode, Signing, Cloud Build)**
 
-1. **Step 1 — AI Vision Engine (`tsx-assist/engine/`):**
-   - [`lane_detector.py`](../tsx-assist/engine/lane_detector.py): Real pixel-level road trapezoid ROI, adaptive asphalt luminance estimation, white & yellow lane-marking run extraction, pairwise RANSAC + OLS line fitting, exponential smoothing, normalized lateral offset (`-1.0` left to `+1.0` right), and road glare-ratio diagnostics.
-   - [`lead_car_detector.py`](../tsx-assist/engine/lead_car_detector.py): Forward ego-lane corridor detector fusing dark underside shadow, road-wide bridge-shadow rejection, 3D flank-edge & body contrast validation, pinhole camera distance (`m`), closing rate (`m/s`), TTC (`s`), and red brake-light chromatic cue detection.
-   - [`thresholds.py`](../tsx-assist/engine/thresholds.py): Debounced hysteresis state machine emitting `LANE_DRIFT_LEFT/RIGHT`, `LANE_DEPARTURE_LEFT/RIGHT`, `FOLLOWING_DISTANCE_CAUTION`, `FORWARD_COLLISION_WARNING`, `LEAD_BRAKE_LIGHTS_CUE`, and `LOW_VISIBILITY_LANE_LOST` episodes.
-   - [`false_alarm_log.py`](../tsx-assist/engine/false_alarm_log.py): Persistent JSONL false-alarm log auto-flagging short transient spikes (`<0.55s`), high sun-glare frames, and low-confidence margins, with human review tagging (`CONFIRMED`, `FALSE_ALARM`, `NEEDS_REVIEW` + reason tags).
-   - [`detector.py`](../tsx-assist/engine/detector.py) & [`video_io.py`](../tsx-assist/engine/video_io.py): End-to-end CLI & PyAV/Pillow pipeline running at ~17.6–18.0 fps on CPU, producing `*_frames.jsonl`, `*_summary.json`, `*_false_alarms.jsonl`, `*_trip_log.csv`, and browser-playable H.264 `*_annotated.mp4`.
-   - End-to-end verified runs:
-     - `synthetic_highway_test.mp4`: 240 frames (15.93s) in 13.54s (`17.7 fps`) — fired `LANE_DEPARTURE_LEFT` (peak `-0.65`), `LANE_DRIFT_RIGHT` (peak `+0.44`), `LEAD_BRAKE_LIGHTS_CUE`, and `FORWARD_COLLISION_WARNING` (min distance `11.6 m`).
-     - `sample_hampton_gloucester_simulated.mp4`: 360 frames (23.93s) in 20.40s (`17.6 fps`) — fired `LANE_DEPARTURE_RIGHT` (peak `+0.65`), `FORWARD_COLLISION_WARNING` + `LEAD_BRAKE_LIGHTS_CUE` (`11.2 m`), `LOW_VISIBILITY_LANE_LOST` during sun-glare washout, `LANE_DEPARTURE_LEFT` (peak `-0.59`), and auto-flagged transient bridge-shadow/glare candidates in `sample_hampton_gloucester_simulated_false_alarms.jsonl`.
-
-2. **Step 2 — Dashboard Wired to Real Detector Output (`tsx-assist/server.py`, `tsx-assist/dashboard/`):**
-   - [`server.py`](../tsx-assist/server.py): Local-first HTTP server binding strictly to `127.0.0.1:5180` (zero LAN IP exposure) with HTTP `206` byte-range video streaming, `/api/clips`, `/api/trips/<stem>`, live `/api/run`, persistent `/api/false-alarms/<stem>`, and `/api/export/<stem>` downloads.
-   - [`dashboard/index.html`](../tsx-assist/dashboard/index.html), [`app.js`](../tsx-assist/dashboard/app.js), [`charts.js`](../tsx-assist/dashboard/charts.js), [`styles.css`](../tsx-assist/dashboard/styles.css): Displays 100% real detector telemetry synced to H.264 playback (zero mock numbers), click-to-seek SVG lane/distance timeline, optional Web Audio warning chime, live false-alarm review tagging, and one-click exports (Full Trip JSON, Frame CSV, False-Alarm JSONL, False-Alarm CSV, Print Trip Summary).
-
-3. **Step 3 — Fatigue Check-In (`tsx-assist/dashboard/fatigue.js`):**
-   - N1-pattern local-first pre-drive check-in stored strictly in browser `localStorage` (`tsx_assist_fatigue_entries_v1`), 50+-readable large tap targets, user-entered pre-drive checklist, transparent non-medical self-check summary, 14-day offline Sleep vs. Alertness SVG trend chart, and JSON backup export. Explicit persistent zero-medical-advice disclaimer.
-
-4. **Step 4 — Judge README & Architecture Map:**
-   - [`tsx-assist/README.md`](../tsx-assist/README.md): Problem statement (older cars never got driver assist), exact Dec 17 baseline disclosure vs. Dec 20–27 scored work, clean-checkout run instructions (`pillow`, `av`), prominent warnings-only safety boundary, and honest limits.
-   - [`tsx-assist/docs/ARCHITECTURE.md`](../tsx-assist/docs/ARCHITECTURE.md): System dataflow diagram, module ownership, thresholds table, and privacy boundaries.
-
-5. **Step 5 — Demo Script (`<= 3 min`, Draft for Daniel's Approval):**
-   - [`tsx-assist/docs/DEMO_SCRIPT.md`](../tsx-assist/docs/DEMO_SCRIPT.md): Tightly timed 2:45 script covering problem, hard safety boundary, pre-drive fatigue check-in, live detector run & warnings firing, wired dashboard + false-alarm tagging + trip export, honest limits, and Dec 17 disclosure. Marked clearly as **DRAFT FOR DANIEL'S APPROVAL BEFORE RECORDING**.
+   | Blocker | Severity | Status | Exact Details & Path Through |
+   |---|---|---|---|
+   | **Meta Developer Verification (IDV/BV)** | **HARD BLOCKER (for physical test)** | **Action required by Daniel** | **Effective Dec 9, 2026**, Meta requires Identity Verification (**IDV**: government photo ID + live selfie, free) or Business Verification in [Wearables Developer Center](https://wearables.developer.meta.com/) AND designating Daniel's personal Meta account under *Team > Members > Connect* **before** Developer Mode can be turned on in the Meta AI app. Attestation/ID stays Daniel's. |
+   | **Meta AI Developer Mode & Firmware** | **HARD BLOCKER (for physical test)** | **Action required by Daniel** | Requires **Meta AI iOS >= v302**, **Blayzer Optics Gen 2 firmware >= v130** (DAT `1.2.0` matrix), and Developer Mode toggled ON (*Meta AI > Settings > App Info > tap App Version 5x*). Known Blayzer pitfall (Meta DAT Issue #165: `RegistrationError code=1` on misconfigured `ClientToken`/`MetaAppID`) is mitigated in our `Info.plist` by matching Meta's `1.2.0` `CameraAccess` unexpanded placeholder pattern. |
+   | **iOS Code Signing & `$99/yr` Apple Developer Program** | **MITIGATED FOR WEEK 1 ($0)** | **Bypassed via Free-Sideload** | **NOT enrolled, NOT paid.** Omitted paid entitlements (`HotspotConfiguration`, `wifi-info`, `wifi-aware`) and enabled Bluetooth Classic + HFP so the unsigned `.ipa` can be signed on Windows via **Sideloadly / AltStore / SideStore** with Daniel's **free Apple ID** (7-day Personal Team cert; requires iPhone Developer Mode + trusting developer profile). *Week 2+ flag:* TestFlight distribution (e.g., to Kevin's iPhone) and Wi-Fi camera transport require paid `$99/yr` Apple Developer Program (remains flagged/unapproved). Note also Meta does not yet allow App Store publishing of DAT apps. |
+   | **Cloud macOS Build Runner (No Mac)** | **ACTIVE INFRA BLOCKER** | **GitHub macOS ARM64 capacity outage** | `z143dk/Aergia_Studio` is **PUBLIC**, so GitHub Actions macOS runners are **$0 free**. Run [`52593855045`](https://github.com/z143dk/Aergia_Studio/actions/runs/52593855045) (`macos-26`, commit `9360b2c`) queued **15m 02s** and was cancelled by GitHub with 0 steps executed: `"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."` / `"The job was not acquired by Runner of type hosted even after multiple attempts"` (active GitHub-wide incident reported Dec 29, 2026 in Community Discussion #211885). Switched workflow default to `xcode-27` (`044ab17`); run [`52596643096`](https://github.com/z143dk/Aergia_Studio/actions/runs/52596643096) is currently queued in GitHub Actions and will build + upload `WayfarerTongueProbe-FreeSideload-IPA` automatically once a runner frees up. **Zero-cost backup:** Codemagic free tier (500 M2 macOS min/month, no card; requires Daniel's OAuth sign-in). |
 
 ---
 
-## 3. Verification Results (Done-Criteria Audit)
+## 2. Deliverables Built & Pushed
 
-- **Automated Test Suite (`python3 -m unittest discover -s tsx-assist/tests -v`):** **9 / 9 passed (OK)** in `14.33s`:
-  - `test_engine.py`: End-to-end detector run on `synthetic_highway_test.mp4`, simulated Hampton–Gloucester output verification, hysteresis debouncing, and `FalseAlarmLog` persistence.
-  - `test_server_api.py`: `/api/health`, `/api/clips`, `/api/trips/<stem>`, HTTP `206` Range video streaming, `/api/false-alarms/<stem>` roundtrip, and all 4 export formats (`json`, `csv`, `false_alarms_jsonl`, `false_alarms_csv`).
-  - `test_safety_boundary.py`: Static AST + regex audit across all `.py` and `.js` files confirming zero vehicle-control imports/functions anywhere, `VEHICLE_CONTROL_CAPABLE is False`, and required safety + Dec 17 disclosure wording in README and demo script.
-- **Live Browser Verification (`http://127.0.0.1:5180/` across Desktop `1280×900` and Mobile `390×844`):**
-  - Verified **0 console errors** on fresh reload after adding inline SVG favicon + `/favicon.ico` `204` handler.
-  - Verified live HUD displays real frame telemetry (`t = 10.67s`, `WARNING · FORWARD_COLLISION_WARNING`, `18.1 m (59 ft)`, `BRAKE LIGHTS CUE`, `Closing: +11.6 m/s`, `TTC: 1.6 s`, `CENTERED`, `Confidence: 100%`).
-  - Verified false-alarm tagging on `evt_003` (`FALSE_ALARM`, `shadow`) persisted to `sample_hampton_gloucester_simulated_false_alarms.jsonl` and updated live KPI counters.
-  - Verified Fatigue Check-In `localStorage` persistence across full page reload and 14-day SVG trend chart rendering.
-  - Caught and fixed mobile (`390×844`) horizontal overflow (`min-width: 0` on grid/flex containers, constrained `<select>` width, wrapped long paths); re-verified **0 page-level horizontal overflow** (`html`/`body` width `375px`, all cards `<= 363px`).
-- **Verification Screenshots (`agent/screenshots/tsx_assist_*.png`):**
-  - [`tsx_assist_desktop_01_live.png`](screenshots/tsx_assist_desktop_01_live.png)
-  - [`tsx_assist_desktop_02_warning_hud.png`](screenshots/tsx_assist_desktop_02_warning_hud.png)
-  - [`tsx_assist_desktop_03_false_alarms.png`](screenshots/tsx_assist_desktop_03_false_alarms.png)
-  - [`tsx_assist_desktop_04_fatigue.png`](screenshots/tsx_assist_desktop_04_fatigue.png)
-  - [`tsx_assist_desktop_05_safety.png`](screenshots/tsx_assist_desktop_05_safety.png)
-  - [`tsx_assist_mobile_01_live.png`](screenshots/tsx_assist_mobile_01_live.png)
-  - [`tsx_assist_mobile_02_fatigue.png`](screenshots/tsx_assist_mobile_02_fatigue.png)
+- **Week 1 iOS DAT 1.2.0 Probe App (`wayfarer-tongue/ios/`):**
+  - [`project.yml`](../wayfarer-tongue/ios/project.yml): XcodeGen spec targeting iOS 17.2+, Swift 6.0, pinning `meta-wearables-dat-ios` `1.2.0` (`MWDATCore`, `MWDATCamera`, `MWDATSpeech`, `MWDATMockDevice`), zero paid entitlements.
+  - [`WayfarerTongueProbe/Info.plist`](../wayfarer-tongue/ios/WayfarerTongueProbe/Info.plist): Validated XML with `wayfarertongue://`, `MWDAT` Developer Mode config, `MWDAT > Analytics > OptOut = true`, `com.meta.ar.wearable`, `bluetooth-central`/`external-accessory`/`audio` background modes.
+  - [`WayfarerTongueProbeApp.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/WayfarerTongueProbeApp.swift): Calls `Wearables.configure()` and forwards `metaWearablesAction` URL callbacks to `Wearables.shared.handleUrl(_:)`.
+  - [`Audio/EphemeralPCMReplayBuffer.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Audio/EphemeralPCMReplayBuffer.swift): 15-second RAM-only circular PCM buffer (zero disk writes, explicit memory zeroing on `wipe()`), `LatencyAccumulator`, and thread-safe `PCMStreamMetricsTracker`.
+  - [`Audio/HFPGlassesAudioProbe.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Audio/HFPGlassesAudioProbe.swift): Strict Bluetooth HFP glasses-only microphone capture with route-settle, first-buffer, mean/p95 callback interval, and live RMS dBFS telemetry.
+  - [`Probe/DATProbeViewModel.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Probe/DATProbeViewModel.swift): Full DAT registration, `DeviceSession`, Path A (HFP), Path B (DAT 16 kHz PCM), Path C (`MWDATSpeech`), `MockDeviceKit` (`.rayBanMetaOptics`) simulation, and one-tap Markdown telemetry export.
+  - [`Views/ProbeDashboardView.swift`](../wayfarer-tongue/ios/WayfarerTongueProbe/Views/ProbeDashboardView.swift): iPhone 14 Pro Max test runner UI with privacy guardrails banner and live event log.
+  - [`WayfarerTongueProbeTests/DATProbeMockTests.swift`](../wayfarer-tongue/ios/WayfarerTongueProbeTests/DATProbeMockTests.swift): XCTest suite covering RAM replay buffer wipe, latency stats, simulated `.rayBanMetaOptics` DAT session start, 16 kHz PCM stream negotiation, and simulated Spanish `MWDATSpeech` transcription.
+- **Free Cloud iOS Build Workflow:** [`.github/workflows/wayfarer-tongue-ios-build.yml`](../.github/workflows/wayfarer-tongue-ios-build.yml) (`xcode-27` / `macos-26` selectable via `workflow_dispatch`, XcodeGen + SPM `1.2.0` + Simulator XCTests + unsigned `WayfarerTongueProbe-FreeSideload.ipa` packaging + bundle audit + 90-day artifact upload).
+- **Runbook & Privacy Design on Paper:**
+  - [`wayfarer-tongue/README.md`](../wayfarer-tongue/README.md): Daniel's 5-step zero-Mac, \$0 sideload + Blayzer hardware test runbook.
+  - [`wayfarer-tongue/docs/PRIVACY_DESIGN.md`](../wayfarer-tongue/docs/PRIVACY_DESIGN.md): Privacy design on paper (capture LED always on, 15s RAM-only bystander audio buffer zeroed on stop, zero face recognition, zero surveillance, DAT analytics opt-out) + mandatory API cost-cap guardrails before any Week 2+ live translation test.
 
 ---
 
-## 4. Perks, Blockers & Actions Remaining With Daniel
+## 3. Verification Status
 
-- **Sponsor Perks:** None used or required; entire build runs 100% locally with zero paid APIs and zero payment methods.
-- **Items Owned by Daniel (not executed autonomously):**
-  1. **Record real Hampton–Gloucester commute footage** safely (phone mounted and recording started before driving, never handled while moving), then drop `.mp4`/`.mov` into `tsx-assist/clips/` and run `python3 -m engine.detector clips/<file>.mp4 --source-label REAL_COMMUTE`.
-  2. **Review & approve** [`tsx-assist/docs/DEMO_SCRIPT.md`](../tsx-assist/docs/DEMO_SCRIPT.md) before recording the `<= 3 min` demo video.
-  3. **Confirm repo visibility** when ready (repo remains private until Daniel approves).
-  4. **Attestations & final ForgeHacks submission tap** (target Dec 26; submissions close Sun Dec 27, 12:00 PM ET).
+- **Local Linux Static Verification (PASSED):** Verified `Info.plist` XML structure and required DAT/Bluetooth Classic/privacy keys + all `Assets.xcassets` JSON manifests via Python `plistlib`/`json`; audited Swift 6 concurrency isolation and DAT `1.2.0` API signatures directly against Meta's official `meta/meta-wearables-dat-ios` `1.2.0` `CameraAccess` sample and `plugins/mwdat-ios/skills/`.
+- **Cloud Xcode Build & MockDeviceKit XCTests (PENDING RUNNER):** Blocked by GitHub Actions macOS ARM64 capacity shortage on Dec 29, 2026 (`52593855045` cancelled after 15m02s queue; `52596643096` queued on `xcode-27`).
+- **Physical Blayzer Optics Gen 2 Hardware Test (PENDING DANIEL):** Awaits Daniel completing Meta IDV + Developer Mode + sideloading the `.ipa` artifact onto iPhone 14 Pro Max via Sideloadly/AltStore and tapping **Copy Markdown Report**.
+
+---
+
+## 4. Guardrails Check & Actions Owned by Daniel
+
+- **Guardrails honored:** \$0.00 spent; Apple Developer Program (\$99/yr) NOT enrolled/paid; zero submissions, grant applications, or outreach; zero cloud translation APIs active; nothing protected displaced (ODU/March registration, SPECS + Twilio Jan 25, Kevin's hub Dec 31).
+- **Next steps owned by Daniel:**
+  1. Complete **Meta Wearables Developer Center IDV** (gov photo ID + live selfie) and connect your personal Meta account under *Team > Members > Connect*.
+  2. Confirm **Meta AI iOS >= v302**, **Blayzer Optics Gen 2 firmware >= v130**, and enable **Developer Mode** in Meta AI.
+  3. Check GitHub Actions run [`52596643096`](https://github.com/z143dk/Aergia_Studio/actions/runs/52596643096) (or tap **Run workflow** once GitHub's macOS pool clears) to download `WayfarerTongueProbe-FreeSideload-IPA`.
+  4. Sideload `WayfarerTongueProbe-FreeSideload.ipa` onto iPhone 14 Pro Max from Windows using **Sideloadly** (or AltStore/SideStore) + free Apple ID (\$0), run the 3-minute probe wearing Blayzer, and paste the copied Markdown report back so we lock the Week 1 Go/No-Go verdict with real hardware latency numbers.
